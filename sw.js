@@ -2,7 +2,7 @@
 // Checker's Delight // sw.js
 // =========================================================
 
-const CACHE = "checkers-delight-v16";
+const CACHE = "checkers-delight-v17";
 
 const ASSETS = [
   "./",
