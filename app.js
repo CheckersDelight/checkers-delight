@@ -391,7 +391,7 @@ function getNoiseBuffer(ctx) {
 }
 
 // =========================================================
-// Sinal reativo ao áudio (substitui chuva)
+// Sinal reativo ao áudio
 // =========================================================
 function ensureFxPrefs() {
   if (typeof uiPrefs.fx !== "boolean") uiPrefs.fx = true;
@@ -431,7 +431,6 @@ function syncFxUI() {
 }
 
 function ensureFxAudio() {
-  // Em file://, createMediaElementSource silencia áudio local por CORS; cai no fallback suave
   if (!bgMusic || location.protocol === "file:") return false;
   try {
     const ctx = getAudioCtx();
@@ -443,7 +442,6 @@ function ensureFxAudio() {
       fxFreq = new Uint8Array(fxAnalyser.frequencyBinCount);
     }
     if (!fxSource) {
-      // Analyser lê antes do musicGain: o visual reage forte mesmo com volume baixo
       musicGain = ctx.createGain();
       musicGain.gain.value = musicVol;
       fxSource = ctx.createMediaElementSource(bgMusic);
@@ -868,7 +866,7 @@ function initAtmosphere() {
       x: randomMarginX() * w,
       y: Math.random() * h,
       size: 3 + Math.random() * 5.5,
-      kind: Math.floor(Math.random() * 3), // 0: +, 1: x, 2: estrela 4 pontas
+      kind: Math.floor(Math.random() * 3),
       phase: Math.random() * Math.PI * 2,
       speed: 0.4 + Math.random() * 0.9,
       driftY: -(0.08 + Math.random() * 0.22),
@@ -998,13 +996,11 @@ function initAtmosphere() {
     if (uiPrefs.fx && playing) {
       if (fxAnalyser && fxFreq) {
         fxAnalyser.getByteFrequencyData(fxFreq);
-        // Sub-grave / bumbo (fftSize 512 -> bins 1..4 ~86..430 Hz)
         bass = (fxFreq[1] + fxFreq[2] + fxFreq[3] + fxFreq[4]) / (4 * 255);
         let hSum = 0;
         for (let i = 32; i < 112; i++) hSum += fxFreq[i];
         high = hSum / (80 * 255);
       } else {
-        // Fallback suave em file:// sem servidor HTTP
         const t = now * 0.008;
         bass = Math.max(0, Math.sin(t) * 0.35 + 0.2);
         high = Math.max(0, Math.cos(t * 2.1) * 0.25 + 0.15);
@@ -1037,7 +1033,6 @@ function initAtmosphere() {
       document.documentElement.style.setProperty("--beat", String(beatCSS));
     }
 
-    // 1. Estrelas e cruzes riscadas (+, x, 4 pontas)
     if (uiPrefs.fx && uiPrefs.stars) {
       const t = now * 0.001;
       const popDecay = Math.pow(0.88, f);
@@ -1055,7 +1050,6 @@ function initAtmosphere() {
       }
     }
 
-    // 2. Lascas amarelas / vermelhas angulares
     if (uiPrefs.particles) {
       const boost = uiPrefs.fx ? bass * 2.4 * intensity : 0;
       for (const p of shards) {
@@ -1075,7 +1069,6 @@ function initAtmosphere() {
       }
     }
 
-    // 3. VU meter segmentado seco no rodapé
     if (uiPrefs.fx && uiPrefs.spectrum) {
       const count = barVals.length;
       const sidePad = w < 640 ? 8 : 18;
@@ -1126,7 +1119,6 @@ function initAtmosphere() {
       }
     }
 
-    // 4. Cortes horizontais rápidos no drop
     if (glitchStrips.length > 0) {
       for (let i = glitchStrips.length - 1; i >= 0; i--) {
         const g = glitchStrips[i];
@@ -1609,12 +1601,11 @@ function analyzeBudget() {
   const scopeKey = getBudgetScope();
   const scope = BUDGET_SCOPES[scopeKey];
   const totalAvail = state.wallet.vbucks + state.wallet.passPendingVbucks;
-  const p1Cost = state.wishlist
-    .filter(scope.filter)
-    .reduce((sum, item) => sum + Number(item.estimatedPrice || 0), 0);
+  const targetItems = state.wishlist.filter(scope.filter);
+  const p1Cost = targetItems.reduce((sum, item) => sum + Number(item.estimatedPrice || 0), 0);
   const diff = totalAvail - p1Cost;
   const pct = p1Cost === 0 ? 100 : Math.min(100, Math.round((totalAvail / p1Cost) * 100));
-  return { scopeKey, scope, totalAvail, p1Cost, diff, pct };
+  return { scopeKey, scope, totalAvail, targetCount: targetItems.length, p1Cost, diff, pct };
 }
 
 function formatCrewCountdown(dateStr) {
@@ -1654,7 +1645,7 @@ function renderWalletAndBudget() {
   setVal("edit-crew-date", state.wallet.crewNextDate || "");
   setChk("edit-crew", state.wallet.crewActive);
 
-  const { scopeKey, scope, totalAvail, p1Cost, diff, pct } = analyzeBudget();
+  const { scopeKey, scope, totalAvail, targetCount, p1Cost, diff, pct } = analyzeBudget();
   setText("lbl-p1-cost", scope.label);
   setText("val-total-avail", fmt(totalAvail));
   setText("val-p1-cost", fmt(p1Cost));
@@ -1669,11 +1660,16 @@ function renderWalletAndBudget() {
   const noteEl = byId("budget-note");
   if (progressEl) progressEl.style.width = `${pct}%`;
 
-  if (p1Cost === 0) {
+  if (targetCount === 0) {
     if (statusLbl) statusLbl.textContent = "Saldo";
     if (diffEl) { diffEl.textContent = fmt(totalAvail); diffEl.className = "big-num ok"; }
     if (progressEl) progressEl.className = "progress-bar";
     if (noteEl) noteEl.textContent = scope.empty;
+  } else if (p1Cost === 0) {
+    if (statusLbl) statusLbl.textContent = "Saldo";
+    if (diffEl) { diffEl.textContent = fmt(totalAvail); diffEl.className = "big-num ok"; }
+    if (progressEl) progressEl.className = "progress-bar";
+    if (noteEl) noteEl.textContent = `${targetCount} item(ns) sem preço definido.`;
   } else if (diff >= 0) {
     if (statusLbl) statusLbl.textContent = "Sobra";
     if (diffEl) { diffEl.textContent = `+${fmt(diff)}`; diffEl.className = "big-num ok"; }
