@@ -8,10 +8,44 @@
   const SECRETS_KEY = "cd_secrets_v1";
   const LEAKS_DRAFT_KEY = "cd_leaks_draft_v1";
   const CHAT_NAME_KEY = "cd_chat_nick_v1";
+  const EDITOR_MODE_KEY = "cd_editor_mode_v1";
+  const EDITOR_KEY = "solver-editor-26"; // troque se quiser outra palavra-chave
   const TOTAL_SECRETS = 5;
 
+  const resolveEditorMode = () => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("editor");
+      if (q === "sair" || q === "0") {
+        localStorage.removeItem(EDITOR_MODE_KEY);
+        params.delete("editor");
+        const clean = params.toString();
+        window.history.replaceState(
+          {},
+          "",
+          window.location.pathname + (clean ? `?${clean}` : "") + window.location.hash
+        );
+        return false;
+      }
+      if (q && q === EDITOR_KEY) {
+        localStorage.setItem(EDITOR_MODE_KEY, "1");
+        params.delete("editor");
+        const clean = params.toString();
+        window.history.replaceState(
+          {},
+          "",
+          window.location.pathname + (clean ? `?${clean}` : "") + window.location.hash
+        );
+        return true;
+      }
+      return localStorage.getItem(EDITOR_MODE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
+
+  let isEditor = resolveEditorMode();
   let leaksData = [];
-  let usingDraft = false;
   let chatStream = null;
   let chatMap = new Map();
   let lastSendAt = 0;
@@ -163,7 +197,6 @@
         raw === "right" ? "arrowright" :
         raw;
 
-      // Konami Code (tolerante a ↑ extra ou tentativas seguidas)
       konamiHistory.push(k);
       if (konamiHistory.length > konamiTarget.length) konamiHistory.shift();
       if (
@@ -174,7 +207,6 @@
         triggerKonami();
       }
 
-      // Palavras secretas (cyn / mango)
       if (/^[a-z]$/.test(k)) {
         keyBuffer = (keyBuffer + k).slice(-12);
         if (keyBuffer.endsWith("cyn")) {
@@ -187,7 +219,6 @@
       }
     }, true);
 
-    // 5 cliques no primeiro título / logo (mobile friendly)
     const logo = document.querySelector("header h1, .brand, h1");
     if (logo) {
       logo.style.cursor = "pointer";
@@ -392,7 +423,6 @@
     document.body.classList.add("cdx-afk-locked");
     setAfkLocks(true);
 
-    // Tenta fullscreen nativo (se o navegador bloquear, o overlay 100vw x 100vh continua travando a tela)
     try {
       const req = afkOverlay.requestFullscreen || afkOverlay.webkitRequestFullscreen;
       if (req) {
@@ -450,9 +480,7 @@
       }
     });
 
-    // Atalho pro Console (F12): cdTestAfk()
     window.cdTestAfk = () => triggerAfkVideo();
-
     resetAfkTimer();
   };
 
@@ -567,372 +595,4 @@
     });
     wrap.querySelector("#cdx-demo-add").addEventListener("click", () => {
       sfx("click");
-      wallet += 500;
-      draw();
-    });
-    wrap.querySelector("#cdx-close-demo").addEventListener("click", () => wrap.remove());
-    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
-    draw();
-  };
-
-  // --- LEAKS & NOTÍCIAS ---
-  const loadLeaks = async () => {
-    const status = document.getElementById("cdx-leaks-status");
-    const draftRaw = localStorage.getItem(LEAKS_DRAFT_KEY);
-    if (draftRaw) {
-      try {
-        const parsed = JSON.parse(draftRaw);
-        if (Array.isArray(parsed)) {
-          leaksData = parsed;
-          usingDraft = true;
-          if (status) status.textContent = "Mostrando seu rascunho local (use Copiar/Baixar leaks.json para publicar no GitHub).";
-          renderLeaks();
-          return;
-        }
-      } catch {}
-    }
-
-    try {
-      const res = await fetch(`./leaks.json?t=${Date.now()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      leaksData = Array.isArray(data) ? data : [];
-      usingDraft = false;
-      if (status) status.textContent = "Carregado de ./leaks.json (público para todos os visitantes).";
-    } catch {
-      leaksData = [];
-      if (status) status.textContent = "Arquivo ./leaks.json ainda não encontrado — use o editor abaixo para gerar.";
-    }
-    renderLeaks();
-  };
-
-  const renderLeaks = () => {
-    const grid = document.getElementById("cdx-leaks-grid");
-    if (!grid) return;
-    if (!leaksData.length) {
-      grid.innerHTML = `<div class="cdx-status">Nenhuma notícia ou leak cadastrado ainda.</div>`;
-      return;
-    }
-
-    const sorted = [...leaksData].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-    grid.innerHTML = sorted.map((item) => {
-      const img = safeHref(item.imageUrl);
-      const src = safeHref(item.sourceUrl);
-      return `
-        <article class="cdx-card">
-          ${img ? `<img src="${esc(img)}" alt="${esc(item.title)}" loading="lazy" />` : ""}
-          <div class="cdx-card-meta">
-            <span class="cdx-tag" data-tag="${esc(item.tag || "Leak")}">${esc(item.tag || "Leak")}</span>
-            <span>${esc(item.status || "")}</span>
-            <span>${esc(item.date || "")}</span>
-          </div>
-          <h4 style="margin:0;font-size:1rem;">${esc(item.title)}</h4>
-          <p style="margin:0;font-size:0.88rem;color:#d4d4d8;">${esc(item.summary)}</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
-            ${src ? `<a class="cdx-btn" style="text-decoration:none;padding:5px 10px;font-size:0.8rem;" href="${esc(src)}" target="_blank" rel="noopener noreferrer">Ver fonte</a>` : ""}
-            <button class="cdx-btn" style="padding:5px 10px;font-size:0.8rem;" data-del-leak="${esc(item.id)}">Remover (rascunho)</button>
-          </div>
-        </article>`;
-    }).join("");
-
-    grid.querySelectorAll("[data-del-leak]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.delLeak;
-        leaksData = leaksData.filter((x) => String(x.id) !== String(id));
-        localStorage.setItem(LEAKS_DRAFT_KEY, JSON.stringify(leaksData, null, 2));
-        usingDraft = true;
-        const st = document.getElementById("cdx-leaks-status");
-        if (st) st.textContent = "Rascunho local atualizado — copie ou baixe o leaks.json para publicar.";
-        renderLeaks();
-      });
-    });
-  };
-
-  // --- CHAT AO VIVO (Firebase RTDB REST + EventSource) ---
-  const renderChatMessages = () => {
-    const box = document.getElementById("cdx-chat-box");
-    if (!box) return;
-    const msgs = [...chatMap.entries()]
-      .sort((a, b) => (a[1]?.ts || 0) - (b[1]?.ts || 0))
-      .slice(-50);
-
-    if (!msgs.length) {
-      box.innerHTML = `<div class="cdx-status">Nenhuma mensagem ainda. Mande a primeira!</div>`;
-      return;
-    }
-
-    box.innerHTML = msgs.map(([, m]) => {
-      const time = m?.ts
-        ? new Date(m.ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-        : "";
-      return `
-        <div class="cdx-msg">
-          <div class="cdx-msg-head">
-            <span>${esc(m?.name || "Anônimo")}</span>
-            <span class="cdx-msg-time">${esc(time)}</span>
-          </div>
-          <div>${esc(m?.text || "")}</div>
-        </div>`;
-    }).join("");
-    box.scrollTop = box.scrollHeight;
-  };
-
-  const startLiveChat = () => {
-    const status = document.getElementById("cdx-chat-status");
-    const sendBtn = document.getElementById("cdx-chat-send");
-    const base = FIREBASE_DB_URL.replace(/\/+$/, "");
-
-    if (!base) {
-      if (status) status.textContent = "Chat offline: configure FIREBASE_DB_URL no topo do arquivo extras.js.";
-      if (sendBtn) sendBtn.disabled = true;
-      return;
-    }
-    if (chatStream) return;
-
-    const queryUrl = `${base}/chat/messages.json?orderBy=${encodeURIComponent('"$key"')}&limitToLast=50`;
-    try {
-      chatStream = new EventSource(queryUrl);
-      if (status) status.textContent = "Conectado ao Chat ao Vivo.";
-
-      const applyPut = (payload) => {
-        if (!payload) return;
-        if (payload.path === "/") {
-          chatMap.clear();
-          const obj = payload.data;
-          if (obj && typeof obj === "object") {
-            for (const [k, v] of Object.entries(obj)) if (v) chatMap.set(k, v);
-          }
-        } else {
-          const key = payload.path.replace(/^\//, "");
-          if (payload.data === null) chatMap.delete(key);
-          else chatMap.set(key, payload.data);
-        }
-        renderChatMessages();
-      };
-
-      const applyPatch = (payload) => {
-        if (!payload || !payload.data || typeof payload.data !== "object") return;
-        for (const [k, v] of Object.entries(payload.data)) {
-          if (v === null) chatMap.delete(k);
-          else chatMap.set(k, v);
-        }
-        renderChatMessages();
-      };
-
-      chatStream.addEventListener("put", (e) => {
-        try { applyPut(JSON.parse(e.data)); } catch {}
-      });
-      chatStream.addEventListener("patch", (e) => {
-        try { applyPatch(JSON.parse(e.data)); } catch {}
-      });
-      chatStream.onerror = () => {
-        if (status) status.textContent = "Reconectando ao chat...";
-      };
-    } catch {
-      if (status) status.textContent = "Falha ao conectar ao Firebase Realtime Database.";
-    }
-  };
-
-  // --- INTERFACE PRINCIPAL ---
-  const mountUI = () => {
-    if (document.getElementById("cdx-root")) return;
-
-    const root = document.createElement("section");
-    root.id = "cdx-root";
-    root.className = "cdx-wrap";
-    const foundCount = getSecrets().size;
-
-    root.innerHTML = `
-      <div class="cdx-bar">
-        <div class="cdx-tabs">
-          <button class="cdx-tab is-active" data-cdx-tab="leaks">Leaks & Notícias</button>
-          <button class="cdx-tab" data-cdx-tab="chat">Chat ao Vivo</button>
-        </div>
-        <div class="cdx-actions">
-          <button class="cdx-btn cdx-btn-gold" id="cdx-btn-share">Copiar resumo pro X</button>
-          <button class="cdx-btn" id="cdx-btn-demo">Testar com exemplo</button>
-          <span class="cdx-secret-badge" id="cdx-secret-badge" title="Existem segredos escondidos no site!">Segredos: ${foundCount}/${TOTAL_SECRETS}</span>
-        </div>
-      </div>
-
-      <div class="cdx-panel is-active" id="cdx-panel-leaks">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div class="cdx-status" id="cdx-leaks-status" style="margin:0;">Carregando notícias...</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="cdx-btn" id="cdx-toggle-editor">Editar / Gerar JSON</button>
-            <button class="cdx-btn" id="cdx-discard-draft">Recarregar público</button>
-          </div>
-        </div>
-
-        <div class="cdx-editor" id="cdx-editor">
-          <form class="cdx-form" id="cdx-leak-form">
-            <input class="cdx-input" id="cdx-l-title" placeholder="Título do leak ou notícia" required />
-            <select class="cdx-select" id="cdx-l-tag">
-              <option value="Leak">Leak</option>
-              <option value="Oficial">Oficial</option>
-              <option value="Rumor">Rumor</option>
-              <option value="Loja">Loja</option>
-            </select>
-            <input class="cdx-input" id="cdx-l-status" placeholder="Status (ex: Confirmado, Em espera)" />
-            <input class="cdx-input" id="cdx-l-date" type="date" />
-            <input class="cdx-input cdx-full" id="cdx-l-source" placeholder="Link da fonte (https://... opcional)" />
-            <input class="cdx-input cdx-full" id="cdx-l-img" placeholder="URL da imagem (https://... opcional)" />
-            <textarea class="cdx-textarea cdx-full" id="cdx-l-summary" placeholder="Resumo curto..." required></textarea>
-            <div class="cdx-full" style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="cdx-btn cdx-btn-gold" type="submit">Adicionar ao rascunho</button>
-              <button class="cdx-btn" type="button" id="cdx-copy-json">Copiar JSON</button>
-              <button class="cdx-btn cdx-btn-accent" type="button" id="cdx-download-json">Baixar leaks.json</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="cdx-grid" id="cdx-leaks-grid"></div>
-      </div>
-
-      <div class="cdx-panel" id="cdx-panel-chat">
-        <div class="cdx-status" id="cdx-chat-status">Abrindo chat...</div>
-        <div class="cdx-chat-box" id="cdx-chat-box"></div>
-        <form class="cdx-chat-form" id="cdx-chat-form">
-          <input class="cdx-input cdx-chat-name" id="cdx-chat-nick" maxlength="20" placeholder="Seu nick" />
-          <input class="cdx-input cdx-chat-text" id="cdx-chat-msg" maxlength="200" placeholder="Escreva sua mensagem (máx. 200 caracteres)..." required />
-          <button class="cdx-btn cdx-btn-gold" id="cdx-chat-send" type="submit">Enviar</button>
-        </form>
-      </div>
-    `;
-
-    const mainTarget = document.querySelector("main") || document.body;
-    mainTarget.appendChild(root);
-
-    // Data padrão de hoje no editor
-    const dateInput = document.getElementById("cdx-l-date");
-    if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
-
-    // Tabs
-    root.querySelectorAll("[data-cdx-tab]").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        sfx("click");
-        const target = tab.dataset.cdxTab;
-        root.querySelectorAll(".cdx-tab").forEach((t) => t.classList.toggle("is-active", t === tab));
-        root.querySelectorAll(".cdx-panel").forEach((p) => p.classList.toggle("is-active", p.id === `cdx-panel-${target}`));
-        if (target === "chat") startLiveChat();
-      });
-    });
-
-    // Botões de engajamento
-    document.getElementById("cdx-btn-share").addEventListener("click", openShareModal);
-    document.getElementById("cdx-btn-demo").addEventListener("click", openDemoModal);
-
-    // Segredo por cliques no badge
-    document.getElementById("cdx-secret-badge").addEventListener("click", () => {
-      badgeClicks++;
-      clearTimeout(badgeClickTimer);
-      badgeClickTimer = setTimeout(() => { badgeClicks = 0; }, 1600);
-      if (badgeClicks >= 7) {
-        badgeClicks = 0;
-        triggerMangoRain();
-      }
-    });
-
-    // Editor de Leaks
-    document.getElementById("cdx-toggle-editor").addEventListener("click", () => {
-      document.getElementById("cdx-editor").classList.toggle("is-open");
-    });
-
-    document.getElementById("cdx-discard-draft").addEventListener("click", () => {
-      localStorage.removeItem(LEAKS_DRAFT_KEY);
-      loadLeaks();
-      notify("Rascunho limpo — recarregado o leaks.json público.");
-    });
-
-    document.getElementById("cdx-leak-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const item = {
-        id: `leak-${Date.now()}`,
-        title: document.getElementById("cdx-l-title").value.trim(),
-        tag: document.getElementById("cdx-l-tag").value,
-        status: document.getElementById("cdx-l-status").value.trim() || "Em espera",
-        date: document.getElementById("cdx-l-date").value || new Date().toISOString().slice(0, 10),
-        sourceUrl: safeHref(document.getElementById("cdx-l-source").value),
-        imageUrl: safeHref(document.getElementById("cdx-l-img").value),
-        summary: document.getElementById("cdx-l-summary").value.trim()
-      };
-      leaksData.unshift(item);
-      localStorage.setItem(LEAKS_DRAFT_KEY, JSON.stringify(leaksData, null, 2));
-      usingDraft = true;
-      e.target.reset();
-      document.getElementById("cdx-l-date").value = new Date().toISOString().slice(0, 10);
-      document.getElementById("cdx-leaks-status").textContent =
-        "Item adicionado ao rascunho local! Clique em 'Copiar JSON' ou 'Baixar leaks.json' para publicar.";
-      renderLeaks();
-      sfx("claim");
-    });
-
-    document.getElementById("cdx-copy-json").addEventListener("click", async () => {
-      const json = JSON.stringify(leaksData, null, 2);
-      try {
-        await navigator.clipboard.writeText(json);
-        notify("leaks.json copiado! Cole no arquivo do GitHub e faça commit.", "success");
-      } catch {
-        notify("Não foi possível copiar — use o botão Baixar leaks.json.");
-      }
-    });
-
-    document.getElementById("cdx-download-json").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(leaksData, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "leaks.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      notify("Download de leaks.json iniciado.", "success");
-    });
-
-    // Chat submit
-    const nickEl = document.getElementById("cdx-chat-nick");
-    nickEl.value = localStorage.getItem(CHAT_NAME_KEY) || "";
-    document.getElementById("cdx-chat-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const base = FIREBASE_DB_URL.replace(/\/+$/, "");
-      if (!base) {
-        notify("Configure FIREBASE_DB_URL no extras.js primeiro.");
-        return;
-      }
-      const now = Date.now();
-      if (now - lastSendAt < 3000) {
-        notify("Aguarde 3 segundos entre mensagens.");
-        return;
-      }
-      const name = nickEl.value.trim().slice(0, 20) || "Anônimo";
-      const textEl = document.getElementById("cdx-chat-msg");
-      const text = textEl.value.trim().slice(0, 200);
-      if (!text) return;
-
-      localStorage.setItem(CHAT_NAME_KEY, name);
-      lastSendAt = now;
-
-      try {
-        const res = await fetch(`${base}/chat/messages.json`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, text, ts: { ".sv": "timestamp" } })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        textEl.value = "";
-        sfx("click");
-      } catch {
-        notify("Erro ao enviar mensagem. Confira a URL e as Rules do Firebase.");
-      }
-    });
-
-    loadLeaks();
-    initSecrets();
-    initAfkHorror();
-  };
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", mountUI);
-  } else {
-    mountUI();
-  }
-})();
+      wallet += 5
