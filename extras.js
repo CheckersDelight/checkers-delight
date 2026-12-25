@@ -88,19 +88,36 @@
     notify(isNew ? `Segredo novo (${found.size}/${TOTAL_SECRETS}): ${label}` : `Segredo reativado: ${label}`, "success");
   };
 
-  const isTypingField = (el) => {
+const isTypingField = (el) => {
     if (!el) return false;
+    if (el.isContentEditable) return true;
     const tag = el.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+    if (tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "INPUT") {
+      const t = (el.type || "text").toLowerCase();
+      return ["text", "search", "number", "url", "email", "password", "tel", "date"].includes(t);
+    }
+    return false;
   };
 
-  // --- EFEITOS DOS EASTER-EGGS ---
   const triggerKonami = () => {
     document.body.classList.add("cdx-overdrive");
+    const ov = document.createElement("div");
+    ov.style.cssText =
+      "position:fixed;inset:0;pointer-events:none;z-index:10000;" +
+      "border:6px solid #facc15;box-shadow:inset 0 0 60px rgba(250,204,21,0.45);" +
+      "display:flex;align-items:flex-start;justify-content:center;padding-top:24px;";
+    ov.innerHTML =
+      `<div style="background:#0b0b0e;color:#facc15;border:2px solid #facc15;` +
+      `padding:8px 18px;border-radius:10px;font-family:monospace;font-weight:900;` +
+      `font-size:1.15rem;letter-spacing:2px;">[OVERDRIVE // +30 VIDAS]</div>`;
+    document.body.appendChild(ov);
     unlockSecret("konami", "Konami Code — Modo Overdrive!");
-    setTimeout(() => document.body.classList.remove("cdx-overdrive"), 5000);
+    setTimeout(() => {
+      document.body.classList.remove("cdx-overdrive");
+      ov.remove();
+    }, 4500);
   };
-
   const triggerCyn = () => {
     const ov = document.createElement("div");
     ov.className = "cdx-solver-overlay";
@@ -133,21 +150,34 @@
     unlockSecret("mango", "Chuva de Manga");
   };
 
-  const initSecrets = () => {
-    document.addEventListener("keydown", (e) => {
-      if (isTypingField(e.target)) return;
-      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+const initSecrets = () => {
+    const konamiTarget = [
+      "arrowup", "arrowup", "arrowdown", "arrowdown",
+      "arrowleft", "arrowright", "arrowleft", "arrowright",
+      "b", "a"
+    ];
+    let konamiHistory = [];
 
-      // Konami Code
-      const expected = KONAMI[konamiIndex];
-      if (k === expected) {
-        konamiIndex++;
-        if (konamiIndex === KONAMI.length) {
-          konamiIndex = 0;
-          triggerKonami();
-        }
-      } else {
-        konamiIndex = k === KONAMI[0] ? 1 : 0;
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat || isTypingField(e.target)) return;
+
+      const raw = String(e.key || "").toLowerCase();
+      const k =
+        raw === "up" ? "arrowup" :
+        raw === "down" ? "arrowdown" :
+        raw === "left" ? "arrowleft" :
+        raw === "right" ? "arrowright" :
+        raw;
+
+      // Konami Code (tolerante a ↑ extra ou tentativas seguidas)
+      konamiHistory.push(k);
+      if (konamiHistory.length > konamiTarget.length) konamiHistory.shift();
+      if (
+        konamiHistory.length === konamiTarget.length &&
+        konamiHistory.every((val, i) => val === konamiTarget[i])
+      ) {
+        konamiHistory = [];
+        triggerKonami();
       }
 
       // Palavras secretas (cyn / mango)
@@ -161,7 +191,7 @@
           triggerMangoRain();
         }
       }
-    });
+    }, true);
 
     // 5 cliques no primeiro título / logo (mobile friendly)
     const logo = document.querySelector("header h1, .brand, h1");
