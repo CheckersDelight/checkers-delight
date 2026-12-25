@@ -123,7 +123,7 @@ const isTypingField = (el) => {
     ov.className = "cdx-solver-overlay";
     ov.innerHTML =
       `<div style="font-size:2rem;font-weight:900;letter-spacing:2px;">[ABSOLUTE_SOLVER // NULL]</div>` +
-      `<div style="margin-top:8px;font-size:1rem;color:#fff;">Giggle. Você não deveria estar mexendo aí.</div>`;
+      `<div style="margin-top:8px;font-size:1rem;color:#fff;">Risadinha. Você não deveria estar mexendo aí.</div>`;
     document.body.appendChild(ov);
     unlockSecret("cyn", "Protocolo [NULL]");
     setTimeout(() => ov.remove(), 3200);
