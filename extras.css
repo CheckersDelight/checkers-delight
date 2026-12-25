@@ -338,3 +338,11 @@ body.cdx-afk-locked {
   background: #000;
   pointer-events: none;
 }
+#cdx-leaks-status,
+#cdx-toggle-editor,
+#cdx-discard-draft,
+#cdx-editor,
+[data-del-leak] {
+  display: none !important;
+}
+
