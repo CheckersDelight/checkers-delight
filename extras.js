@@ -1,4 +1,4 @@
-(() => {
+(() => {)
   "use strict";
 
   // 1) CONFIGURAÇÃO DO CHAT AO VIVO (Firebase Realtime Database - plano Spark grátis)
@@ -592,3 +592,4 @@ const draftRaw = null;
         }
       } catch {}
   
+})();
