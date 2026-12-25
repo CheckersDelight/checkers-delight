@@ -1,0 +1,22 @@
+[
+  {
+    "id": "leak-001",
+    "title": "Loja agora em PT-BR no Checker's Delight",
+    "tag": "Oficial",
+    "status": "Confirmado",
+    "date": "2026-12-25",
+    "summary": "A busca da loja foi atualizada para nomes em português do Brasil. Itens sem ID agora comparam pelo nome oficial BR.",
+    "sourceUrl": "",
+    "imageUrl": ""
+  },
+  {
+    "id": "leak-002",
+    "title": "Espaço reservado para o próximo leak ou aviso",
+    "tag": "Leak",
+    "status": "Em espera",
+    "date": "2026-12-25",
+    "summary": "Use o botão 'Editar / Gerar JSON' abaixo para adicionar notícias, copiar ou baixar o leaks.json e atualizar no GitHub.",
+    "sourceUrl": "",
+    "imageUrl": ""
+  }
+]
