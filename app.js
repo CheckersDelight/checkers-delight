@@ -44,7 +44,6 @@ const DEFAULT_STATE = {
 };
 
 const DEFAULT_UI = {
-  budgetScope: "p1",
   bgDim: 0.58,
   bgBlur: 2,
   fx: true,          // pulso reativo à música
@@ -60,37 +59,6 @@ const DEFAULT_UI = {
   sfxHover: true,
   customSfxNames: {},
   musicName: "",
-};
-
-const BUDGET_SCOPES = {
-  p1: {
-    label: "Custo P1",
-    missingTarget: "da P1",
-    filter: (i) => Number(i.priority) === 1,
-    empty: "Nenhum item marcado como P1.",
-    full: "Cobre toda a P1.",
-  },
-  p2: {
-    label: "Custo P2",
-    missingTarget: "da P2",
-    filter: (i) => Number(i.priority) === 2,
-    empty: "Nenhum item marcado como P2.",
-    full: "Cobre toda a P2.",
-  },
-  p3: {
-    label: "Custo P3",
-    missingTarget: "da P3",
-    filter: (i) => Number(i.priority) === 3,
-    empty: "Nenhum item marcado como P3.",
-    full: "Cobre toda a P3.",
-  },
-  all: {
-    label: "Custo Total",
-    missingTarget: "da wishlist",
-    filter: () => true,
-    empty: "Nenhum item na wishlist.",
-    full: "Cobre toda a wishlist.",
-  },
 };
 
 const STATUS_LABELS = {
@@ -133,7 +101,7 @@ const SFX_SLOTS = [
 // Referências do player de música e sinal reativo
 const bgMusic = byId("bg-music");
 const btnMusic = byId("btn-music");
-const musicDock = byId("music-dock") || document.querySelector(".music-dock");
+const musicDock = byId("music-dock");
 const musicVolume = byId("music-volume");
 const musicSeek = byId("music-seek");
 const musicCoverBtn = document.querySelector(".music-cover");
@@ -153,7 +121,6 @@ let hasLoadedTrack = false;
 let isCustomMusic = false;
 let isSeeking = false;
 let musicVol = Math.min(1, Math.max(0, Number(localStorage.getItem("fn_tracker_volume") ?? 0.3)));
-let lastMusicVol = musicVol > 0 ? musicVol : 0.3;
 
 let audioCtx = null;
 let noiseBufCache = null;
@@ -190,15 +157,10 @@ function normalizeWallet(rawWallet) {
   return w;
 }
 
-function normalizePriority(value) {
-  const p = Number(value);
-  return [1, 2, 3].includes(p) ? p : 2;
-}
-
 function normalizeWishlistItem(item) {
   return {
     ...item,
-    priority: normalizePriority(item?.priority),
+    priority: Number(item?.priority) || 2,
     estimatedPrice: Math.max(0, Number(item?.estimatedPrice) || 0),
   };
 }
@@ -1451,7 +1413,6 @@ function renderDailyShop() {
       </div>
       <div class="matches-list">
         ${hits.map(({ want, shopItem, matchBy }) => {
-          const prio = normalizePriority(want.priority);
           const diff = state.wallet.vbucks - shopItem.price;
           const covers = diff >= 0;
           const imgHtml = safeImageUrl(shopItem.image)
@@ -1464,7 +1425,7 @@ function renderDailyShop() {
               <div class="match-info">
                 <div class="match-title">
                   <span>${escapeHtml(shopItem.name)}</span>
-                  <span class="badge p${prio}">P${prio}</span>
+                  <span class="badge p1">P${want.priority}</span>
                   <span class="badge ${covers ? "ok" : "danger"}">
                     ${covers ? `Sobra ${fmt(diff)}` : `Faltam ${fmt(Math.abs(diff))}`}
                   </span>
@@ -1601,19 +1562,14 @@ on("shop-matches-box", "click", (e) => {
 // =========================================================
 // Orçamento & Renderização
 // =========================================================
-function getBudgetScope() {
-  return BUDGET_SCOPES[uiPrefs.budgetScope] ? uiPrefs.budgetScope : "p1";
-}
-
 function analyzeBudget() {
-  const scopeKey = getBudgetScope();
-  const scope = BUDGET_SCOPES[scopeKey];
   const totalAvail = state.wallet.vbucks + state.wallet.passPendingVbucks;
-  const targetItems = state.wishlist.filter(scope.filter);
-  const p1Cost = targetItems.reduce((sum, item) => sum + Number(item.estimatedPrice || 0), 0);
+  const p1Cost = state.wishlist
+    .filter((item) => Number(item.priority) === 1)
+    .reduce((sum, item) => sum + Number(item.estimatedPrice || 0), 0);
   const diff = totalAvail - p1Cost;
   const pct = p1Cost === 0 ? 100 : Math.min(100, Math.round((totalAvail / p1Cost) * 100));
-  return { scopeKey, scope, totalAvail, targetCount: targetItems.length, p1Cost, diff, pct };
+  return { totalAvail, p1Cost, diff, pct };
 }
 
 function formatCrewCountdown(dateStr) {
@@ -1653,14 +1609,9 @@ function renderWalletAndBudget() {
   setVal("edit-crew-date", state.wallet.crewNextDate || "");
   setChk("edit-crew", state.wallet.crewActive);
 
-  const { scopeKey, scope, totalAvail, targetCount, p1Cost, diff, pct } = analyzeBudget();
-  setText("lbl-p1-cost", scope.label);
+  const { totalAvail, p1Cost, diff, pct } = analyzeBudget();
   setText("val-total-avail", fmt(totalAvail));
   setText("val-p1-cost", fmt(p1Cost));
-
-  document.querySelectorAll(".chip[data-budget-scope]").forEach((chip) => {
-    chip.classList.toggle("active", chip.dataset.budgetScope === scopeKey);
-  });
 
   const diffEl = byId("val-p1-diff");
   const statusLbl = byId("lbl-balance-status");
@@ -1668,17 +1619,24 @@ function renderWalletAndBudget() {
   const noteEl = byId("budget-note");
   if (progressEl) progressEl.style.width = `${pct}%`;
 
-if (targetCount === 0) {
+  if (p1Cost === 0) {
     if (statusLbl) statusLbl.textContent = "Saldo";
     if (diffEl) { diffEl.textContent = fmt(totalAvail); diffEl.className = "big-num ok"; }
     if (progressEl) progressEl.className = "progress-bar";
-    if (noteEl) noteEl.textContent = scope.empty;
-  } else if (p1Cost === 0) {
-    if (statusLbl) statusLbl.textContent = "Saldo";
-    if (diffEl) { diffEl.textContent = fmt(totalAvail); diffEl.className = "big-num ok"; }
-    if (progressEl) progressEl.className = "progress-bar";
-    if (noteEl) noteEl.textContent = `${targetCount} item(ns) sem preço definido.`;
+    if (noteEl) noteEl.textContent = "Nenhum item marcado como P1.";
   } else if (diff >= 0) {
+    if (statusLbl) statusLbl.textContent = "Sobra";
+    if (diffEl) { diffEl.textContent = `+${fmt(diff)}`; diffEl.className = "big-num ok"; }
+    if (progressEl) progressEl.className = "progress-bar";
+    if (noteEl) noteEl.textContent = state.wallet.passPendingVbucks > 0
+      ? `Cobre tudo (inclui ${fmt(state.wallet.passPendingVbucks)} do Passe).`
+      : "Cobre toda a P1.";
+  } else {
+    if (statusLbl) statusLbl.textContent = "Faltam";
+    if (diffEl) { diffEl.textContent = fmt(Math.abs(diff)); diffEl.className = "big-num danger"; }
+    if (progressEl) progressEl.className = "progress-bar short";
+    if (noteEl) noteEl.textContent = `Cobre ${pct}% — faltam ${fmt(Math.abs(diff))} V-Bucks.`;
+  }
 
   const totalSpent = state.history.reduce((sum, h) => sum + Number(h.price || 0), 0);
   setText("val-total-spent", fmt(totalSpent));
@@ -1690,8 +1648,6 @@ function getFilteredWishlist() {
     (a, b) => Number(a.priority) - Number(b.priority) || a.name.localeCompare(b.name)
   );
   if (currentFilter === "p1") return sorted.filter((i) => Number(i.priority) === 1);
-  if (currentFilter === "p2") return sorted.filter((i) => Number(i.priority) === 2);
-  if (currentFilter === "p3") return sorted.filter((i) => Number(i.priority) === 3);
   if (currentFilter === "tracked") return sorted.filter((i) => Boolean(i.itemId));
   if (currentFilter === "future") return sorted.filter((i) => !i.itemId);
   return sorted;
@@ -1710,7 +1666,7 @@ function renderWishlist() {
   }
 
   listEl.innerHTML = items.map((item) => {
-    const prio = normalizePriority(item.priority);
+    const prio = Number(item.priority) || 2;
     const st = STATUS_LABELS[item.status] || STATUS_LABELS.aguardando;
     const inShopNow = hitWantIds.has(item.id);
     const shopBadge = inShopNow ? `<span class="badge shop-hit">Na loja</span>` : "";
@@ -1729,7 +1685,7 @@ function renderWishlist() {
           <div class="wl-title">
             <span>${escapeHtml(item.name)}</span>
             ${shopBadge}
-            <button class="badge badge-btn p${prio}" data-action="cycle-prio" type="button" title="Clique para alternar P1 / P2 / P3">P${prio}</button>
+            <span class="badge ${prio === 1 ? "p1" : ""}">P${prio}</span>
             <span class="badge ${st.cls}">${st.label}</span>
             ${trackBadge}
           </div>
@@ -1847,14 +1803,13 @@ function handleBuy(id, overridePrice = null) {
     return;
   }
   const remainingAvail = state.wallet.vbucks - price + state.wallet.passPendingVbucks;
-  const scope = BUDGET_SCOPES[getBudgetScope()];
-  const otherTargetCost = state.wishlist
-    .filter((i) => scope.filter(i) && i.id !== item.id)
+  const otherP1Cost = state.wishlist
+    .filter((i) => Number(i.priority) === 1 && i.id !== item.id)
     .reduce((sum, i) => sum + Number(i.estimatedPrice || 0), 0);
 
   let msg = `Marcar "${item.name}" como comprado por ${fmt(price)} V-Bucks?`;
-  if (remainingAvail < otherTargetCost) {
-    msg += `\n\nDepois disso vão faltar ${fmt(otherTargetCost - remainingAvail)} V-Bucks pros outros itens ${scope.missingTarget}.`;
+  if (remainingAvail < otherP1Cost) {
+    msg += `\n\nDepois disso vão faltar ${fmt(otherP1Cost - remainingAvail)} V-Bucks pros outros P1.`;
   }
   if (!confirm(msg)) return;
 
@@ -1978,7 +1933,7 @@ on("item-form", "submit", async (e) => {
     type: byId("f-type")?.value || "skin",
     status: byId("f-status")?.value || "aguardando",
     estimatedPrice: Math.max(0, Number(byId("f-price")?.value) || 0),
-    priority: normalizePriority(byId("f-priority")?.value),
+    priority: Number(byId("f-priority")?.value) || 2,
     itemId: byId("f-itemid")?.value.trim() || null,
     imageUrl: safeImageUrl(byId("f-imageurl")?.value),
     notes: byId("f-notes")?.value.trim() || "",
@@ -2020,19 +1975,6 @@ on("wishlist-list", "click", async (e) => {
   const action = btn.dataset.action;
   if (action === "buy") {
     handleBuy(id);
-  } else if (action === "cycle-prio") {
-    const item = state.wishlist.find((i) => i.id === id);
-    if (!item) return;
-    const cur = normalizePriority(item.priority);
-    const nextPrio = cur >= 3 ? 1 : cur + 1;
-    state.wishlist = state.wishlist.map((i) =>
-      i.id === id ? { ...i, priority: nextPrio } : i
-    );
-    saveState();
-    playSfx("click");
-    showToast(`${item.name}: prioridade P${nextPrio}.`, "ok");
-    renderAll();
-    renderDailyShop();
   } else if (action === "delete") {
     const item = state.wishlist.find((i) => i.id === id);
     if (item && confirm(`Remover "${item.name}" da lista?`)) {
@@ -2055,7 +1997,7 @@ on("wishlist-list", "click", async (e) => {
     setVal("f-type", item.type);
     setVal("f-status", item.status);
     setVal("f-price", item.estimatedPrice);
-    setVal("f-priority", normalizePriority(item.priority));
+    setVal("f-priority", Number(item.priority) || 2);
     setVal("f-itemid", item.itemId || "");
     setVal("f-imageurl", item.imageUrl || "");
     setVal("f-notes", item.notes || "");
@@ -2081,17 +2023,6 @@ document.querySelectorAll(".chip[data-filter]").forEach((chip) => {
     currentFilter = chip.dataset.filter;
     playSfx("click");
     renderWishlist();
-  });
-});
-
-document.querySelectorAll(".chip[data-budget-scope]").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    const nextScope = chip.dataset.budgetScope;
-    if (!BUDGET_SCOPES[nextScope]) return;
-    uiPrefs.budgetScope = nextScope;
-    saveUiPrefs();
-    playSfx("click");
-    renderWalletAndBudget();
   });
 });
 
@@ -2345,20 +2276,6 @@ function fmtTime(sec) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function applyMusicVolume(nextVol) {
-  musicVol = Math.min(1, Math.max(0, Number(nextVol) || 0));
-  if (musicVol > 0) lastMusicVol = musicVol;
-  localStorage.setItem("fn_tracker_volume", String(musicVol));
-  if (musicVolume) musicVolume.value = String(musicVol);
-  if (musicGain && audioCtx) {
-    musicGain.gain.setTargetAtTime(musicVol, audioCtx.currentTime, 0.01);
-    if (bgMusic) bgMusic.volume = 1;
-  } else if (bgMusic) {
-    bgMusic.volume = musicVol;
-  }
-  setText("btn-mute", musicVol <= 0 ? "MUTE" : "VOL");
-}
-
 function syncMusicDuration() {
   if (bgMusic && Number.isFinite(bgMusic.duration) && bgMusic.duration > 0) {
     setText("music-time-dur", fmtTime(bgMusic.duration));
@@ -2465,17 +2382,18 @@ if (bgMusic) {
 }
 
 if (musicVolume) {
-  applyMusicVolume(musicVol);
+  musicVolume.value = String(musicVol);
   musicVolume.addEventListener("input", (e) => {
-    applyMusicVolume(e.target.value);
+    musicVol = Math.min(1, Math.max(0, Number(e.target.value)));
+    localStorage.setItem("fn_tracker_volume", String(musicVol));
+    if (musicGain && audioCtx) {
+      musicGain.gain.setTargetAtTime(musicVol, audioCtx.currentTime, 0.01);
+      if (bgMusic) bgMusic.volume = 1;
+    } else if (bgMusic) {
+      bgMusic.volume = musicVol;
+    }
   });
 }
-
-on("btn-mute", "click", () => {
-  playSfx("click");
-  if (musicVol > 0) applyMusicVolume(0);
-  else applyMusicVolume(lastMusicVol || 0.3);
-});
 
 if (musicSeek && bgMusic) {
   const startSeek = () => { isSeeking = true; };
