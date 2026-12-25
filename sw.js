@@ -15,6 +15,7 @@ const ASSETS = [
   "./icon-512.png",
   "./extras.css",
   "./leaks.json",
+  "./extras.js",
 ];
 
 self.addEventListener("install", (event) => {
