@@ -1609,12 +1609,11 @@ function analyzeBudget() {
   const scopeKey = getBudgetScope();
   const scope = BUDGET_SCOPES[scopeKey];
   const totalAvail = state.wallet.vbucks + state.wallet.passPendingVbucks;
-  const p1Cost = state.wishlist
-    .filter(scope.filter)
-    .reduce((sum, item) => sum + Number(item.estimatedPrice || 0), 0);
+  const targetItems = state.wishlist.filter(scope.filter);
+  const p1Cost = targetItems.reduce((sum, item) => sum + Number(item.estimatedPrice || 0), 0);
   const diff = totalAvail - p1Cost;
   const pct = p1Cost === 0 ? 100 : Math.min(100, Math.round((totalAvail / p1Cost) * 100));
-  return { scopeKey, scope, totalAvail, p1Cost, diff, pct };
+  return { scopeKey, scope, totalAvail, targetCount: targetItems.length, p1Cost, diff, pct };
 }
 
 function formatCrewCountdown(dateStr) {
@@ -1654,7 +1653,7 @@ function renderWalletAndBudget() {
   setVal("edit-crew-date", state.wallet.crewNextDate || "");
   setChk("edit-crew", state.wallet.crewActive);
 
-  const { scopeKey, scope, totalAvail, p1Cost, diff, pct } = analyzeBudget();
+  const { scopeKey, scope, totalAvail, targetCount, p1Cost, diff, pct } = analyzeBudget();
   setText("lbl-p1-cost", scope.label);
   setText("val-total-avail", fmt(totalAvail));
   setText("val-p1-cost", fmt(p1Cost));
@@ -1669,24 +1668,17 @@ function renderWalletAndBudget() {
   const noteEl = byId("budget-note");
   if (progressEl) progressEl.style.width = `${pct}%`;
 
-  if (p1Cost === 0) {
+if (targetCount === 0) {
     if (statusLbl) statusLbl.textContent = "Saldo";
     if (diffEl) { diffEl.textContent = fmt(totalAvail); diffEl.className = "big-num ok"; }
     if (progressEl) progressEl.className = "progress-bar";
     if (noteEl) noteEl.textContent = scope.empty;
-  } else if (diff >= 0) {
-    if (statusLbl) statusLbl.textContent = "Sobra";
-    if (diffEl) { diffEl.textContent = `+${fmt(diff)}`; diffEl.className = "big-num ok"; }
+  } else if (p1Cost === 0) {
+    if (statusLbl) statusLbl.textContent = "Saldo";
+    if (diffEl) { diffEl.textContent = fmt(totalAvail); diffEl.className = "big-num ok"; }
     if (progressEl) progressEl.className = "progress-bar";
-    if (noteEl) noteEl.textContent = state.wallet.passPendingVbucks > 0
-      ? `${scope.full} (inclui ${fmt(state.wallet.passPendingVbucks)} do Passe).`
-      : scope.full;
-  } else {
-    if (statusLbl) statusLbl.textContent = "Faltam";
-    if (diffEl) { diffEl.textContent = fmt(Math.abs(diff)); diffEl.className = "big-num danger"; }
-    if (progressEl) progressEl.className = "progress-bar short";
-    if (noteEl) noteEl.textContent = `Cobre ${pct}% ${scope.missingTarget} — faltam ${fmt(Math.abs(diff))} V-Bucks.`;
-  }
+    if (noteEl) noteEl.textContent = `${targetCount} item(ns) sem preço definido.`;
+  } else if (diff >= 0) {
 
   const totalSpent = state.history.reduce((sum, h) => sum + Number(h.price || 0), 0);
   setText("val-total-spent", fmt(totalSpent));
