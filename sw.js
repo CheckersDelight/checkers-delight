@@ -2,7 +2,7 @@
 // Checker's Delight // sw.js
 // =========================================================
 
-const CACHE = "checkers-delight-v7";
+const CACHE = "checkers-delight-v8";
 
 const ASSETS = [
   "./",
@@ -13,6 +13,8 @@ const ASSETS = [
   "./icon.png",
   "./icon-192.png",
   "./icon-512.png",
+  "./extras.css",
+  "./leaks.json",
 ];
 
 self.addEventListener("install", (event) => {
