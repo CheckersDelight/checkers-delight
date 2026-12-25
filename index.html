@@ -1,22 +1,33 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <link rel="icon" type="image/png" href="./icon.png" />
-<link rel="apple-touch-icon" href="./icon-192.png" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0809" />
   <title>Checker's Delight</title>
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Checker's Delight" />
+  <meta property="og:description" content="Rastreador minimalista da loja diária do Fortnite, V-Bucks e wishlist. Roda direto no navegador — sem login da Epic." />
+  <meta property="og:url" content="https://checkers-delight.noelle-use-snowgrave.workers.dev/" />
+  <meta property="og:image" content="https://checkers-delight.noelle-use-snowgrave.workers.dev/icon-512.png" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Checker's Delight" />
+  <meta name="twitter:description" content="Loja diária do Fortnite, V-Bucks e wishlist direto no navegador. Feito por fã, sem login da Epic." />
+  <meta name="twitter:image" content="https://checkers-delight.noelle-use-snowgrave.workers.dev/icon-512.png" />
+
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icon.png" type="image/png" />
+  <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link
-  href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Pixelify+Sans:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-  rel="stylesheet"
-/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Pixelify+Sans:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="bg-image-layer" class="bg-image-layer" aria-hidden="true"></div>
@@ -27,10 +38,10 @@
     <div class="brand">
       <img
         src="./icon.png"
-        alt=""
+        alt="Checker's Delight"
         class="brand-icon"
-        width="38"
-        height="38"
+        width="40"
+        height="40"
         onerror="this.style.display='none'"
       />
       <h1 class="brand-title glitch-text" data-text="Checker's Delight">Checker's Delight</h1>
@@ -118,7 +129,6 @@
         </div>
 
         <div class="settings-group">
-<div class="settings-group">
           <h3>Tela e sinal</h3>
           <label class="check-row"><input id="chk-fx" type="checkbox" checked /> Pulso reativo</label>
           <label class="check-row"><input id="chk-spectrum" type="checkbox" checked /> Barras no rodapé</label>
@@ -178,7 +188,7 @@
       </div>
     </section>
 
-    <!-- Carteira + Prioridade 1 -->
+    <!-- Carteira + Orçamento -->
     <div class="top-cards">
       <section class="card">
         <div class="card-head">
@@ -227,7 +237,13 @@
 
       <section class="card">
         <div class="card-head">
-          <h2>Prioridade 1</h2>
+          <h2>Orçamento</h2>
+          <div class="chip-row budget-prio-bar" role="group" aria-label="Prioridade do orçamento">
+            <button class="chip active" type="button" data-budget-scope="p1">P1</button>
+            <button class="chip" type="button" data-budget-scope="p2">P2</button>
+            <button class="chip" type="button" data-budget-scope="p3">P3</button>
+            <button class="chip" type="button" data-budget-scope="all">Todas</button>
+          </div>
         </div>
 
         <div class="stats-row">
@@ -236,7 +252,7 @@
             <strong id="val-total-avail" class="big-num">0</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-lbl">Custo P1</span>
+            <span class="stat-lbl" id="lbl-p1-cost">Custo P1</span>
             <strong id="val-p1-cost" class="big-num">0</strong>
           </div>
           <div class="stat-box">
@@ -294,6 +310,8 @@
         <div class="chip-row">
           <button class="chip active" data-filter="all" type="button">Tudo</button>
           <button class="chip" data-filter="p1" type="button">P1</button>
+          <button class="chip" data-filter="p2" type="button">P2</button>
+          <button class="chip" data-filter="p3" type="button">P3</button>
           <button class="chip" data-filter="tracked" type="button">Com ID</button>
           <button class="chip" data-filter="future" type="button">Sem ID</button>
         </div>
@@ -369,6 +387,7 @@
       Checker's Delight · feito por
       <a href="https://x.com/ch_ara_dreemurr" target="_blank" rel="noopener noreferrer">@ch_ara_dreemurr</a>
     </p>
+    <p class="footer-note">Música: tonytonychopper999 - GIVE ME A SIGN (NCS)</p>
     <p class="footer-note">Não oficial, sem vínculo com a Epic Games.</p>
   </footer>
 
@@ -377,6 +396,3 @@
   <script src="./app.js"></script>
 </body>
 </html>
-<p class="footer-note">
-  Música: tonytonychopper999 - GIVE ME A SIGN (NCS)
-</p>
