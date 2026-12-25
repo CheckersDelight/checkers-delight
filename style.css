@@ -1094,3 +1094,42 @@ body.enable-glitch.fx-drop .glitch-text::after {
   .stats-row { gap: 6px; }
   .stat-box { padding: 8px 7px; }
 }
+/* Seletor de prioridade no orçamento + badges clicáveis */
+.budget-prio-bar {
+  gap: 4px;
+}
+
+.budget-prio-bar .chip {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+.badge-btn {
+  appearance: none;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+}
+
+.badge-btn:hover {
+  border-color: var(--yellow);
+}
+
+.badge-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.badge.p2 {
+  border-color: rgba(242, 201, 76, 0.55);
+  color: var(--yellow);
+  background: rgba(242, 201, 76, 0.1);
+}
+
+.badge.p3 {
+  border-color: rgba(180, 142, 173, 0.5);
+  color: var(--purple);
+}
+
+.wl-item.is-p2 { border-left-color: var(--yellow); }
+.wl-item.is-p3 { border-left-color: var(--purple); }
