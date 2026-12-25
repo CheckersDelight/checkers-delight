@@ -16,17 +16,10 @@
   let chatMap = new Map();
   let lastSendAt = 0;
   let keyBuffer = "";
-  let konamiIndex = 0;
   let logoClicks = 0;
   let logoClickTimer = null;
   let badgeClicks = 0;
   let badgeClickTimer = null;
-
-  const KONAMI = [
-    "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown",
-    "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight",
-    "b", "a"
-  ];
 
   const esc = (str) =>
     String(str ?? "")
@@ -88,7 +81,7 @@
     notify(isNew ? `Segredo novo (${found.size}/${TOTAL_SECRETS}): ${label}` : `Segredo reativado: ${label}`, "success");
   };
 
-const isTypingField = (el) => {
+  const isTypingField = (el) => {
     if (!el) return false;
     if (el.isContentEditable) return true;
     const tag = el.tagName;
@@ -118,6 +111,7 @@ const isTypingField = (el) => {
       ov.remove();
     }, 4500);
   };
+
   const triggerCyn = () => {
     const ov = document.createElement("div");
     ov.className = "cdx-solver-overlay";
@@ -150,7 +144,7 @@ const isTypingField = (el) => {
     unlockSecret("mango", "Chuva de Manga");
   };
 
-const initSecrets = () => {
+  const initSecrets = () => {
     const konamiTarget = [
       "arrowup", "arrowup", "arrowdown", "arrowdown",
       "arrowleft", "arrowright", "arrowleft", "arrowright",
@@ -461,6 +455,7 @@ const initSecrets = () => {
 
     resetAfkTimer();
   };
+
   // --- MODAL: COPIAR RESUMO PRO X ---
   const buildShareText = () => {
     const readText = (id) => {
@@ -869,7 +864,7 @@ const initSecrets = () => {
       document.getElementById("cdx-leaks-status").textContent =
         "Item adicionado ao rascunho local! Clique em 'Copiar JSON' ou 'Baixar leaks.json' para publicar.";
       renderLeaks();
-      sfx("success");
+      sfx("claim");
     });
 
     document.getElementById("cdx-copy-json").addEventListener("click", async () => {
@@ -932,6 +927,7 @@ const initSecrets = () => {
 
     loadLeaks();
     initSecrets();
+    initAfkHorror();
   };
 
   if (document.readyState === "loading") {
