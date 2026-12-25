@@ -1,4 +1,4 @@
-(() => {)
+(() => {
   "use strict";
 
   // 1) CONFIGURAÇÃO DO CHAT AO VIVO (Firebase Realtime Database - plano Spark grátis)
@@ -8,44 +8,10 @@
   const SECRETS_KEY = "cd_secrets_v1";
   const LEAKS_DRAFT_KEY = "cd_leaks_draft_v1";
   const CHAT_NAME_KEY = "cd_chat_nick_v1";
-  const EDITOR_MODE_KEY = "cd_editor_mode_v1";
-  const EDITOR_KEY = "solver-editor-26"; // troque se quiser outra palavra-chave
   const TOTAL_SECRETS = 5;
 
-  const resolveEditorMode = () => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const q = params.get("editor");
-      if (q === "sair" || q === "0") {
-        localStorage.removeItem(EDITOR_MODE_KEY);
-        params.delete("editor");
-        const clean = params.toString();
-        window.history.replaceState(
-          {},
-          "",
-          window.location.pathname + (clean ? `?${clean}` : "") + window.location.hash
-        );
-        return false;
-      }
-      if (q && q === EDITOR_KEY) {
-        localStorage.setItem(EDITOR_MODE_KEY, "1");
-        params.delete("editor");
-        const clean = params.toString();
-        window.history.replaceState(
-          {},
-          "",
-          window.location.pathname + (clean ? `?${clean}` : "") + window.location.hash
-        );
-        return true;
-      }
-      return localStorage.getItem(EDITOR_MODE_KEY) === "1";
-    } catch {
-      return false;
-    }
-  };
-
-  let isEditor = resolveEditorMode();
   let leaksData = [];
+  let usingDraft = false;
   let chatStream = null;
   let chatMap = new Map();
   let lastSendAt = 0;
@@ -197,6 +163,7 @@
         raw === "right" ? "arrowright" :
         raw;
 
+      // Konami Code (tolerante a ↑ extra ou tentativas seguidas)
       konamiHistory.push(k);
       if (konamiHistory.length > konamiTarget.length) konamiHistory.shift();
       if (
@@ -207,6 +174,7 @@
         triggerKonami();
       }
 
+      // Palavras secretas (cyn / mango)
       if (/^[a-z]$/.test(k)) {
         keyBuffer = (keyBuffer + k).slice(-12);
         if (keyBuffer.endsWith("cyn")) {
@@ -219,6 +187,7 @@
       }
     }, true);
 
+    // 5 cliques no primeiro título / logo (mobile friendly)
     const logo = document.querySelector("header h1, .brand, h1");
     if (logo) {
       logo.style.cursor = "pointer";
@@ -423,6 +392,7 @@
     document.body.classList.add("cdx-afk-locked");
     setAfkLocks(true);
 
+    // Tenta fullscreen nativo (se o navegador bloquear, o overlay 100vw x 100vh continua travando a tela)
     try {
       const req = afkOverlay.requestFullscreen || afkOverlay.webkitRequestFullscreen;
       if (req) {
@@ -480,7 +450,9 @@
       }
     });
 
+    // Atalho pro Console (F12): cdTestAfk()
     window.cdTestAfk = () => triggerAfkVideo();
+
     resetAfkTimer();
   };
 
@@ -595,5 +567,27 @@
     });
     wrap.querySelector("#cdx-demo-add").addEventListener("click", () => {
       sfx("click");
-      wallet += 5
-})();)
+      wallet += 500;
+      draw();
+    });
+    wrap.querySelector("#cdx-close-demo").addEventListener("click", () => wrap.remove());
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    draw();
+  };
+
+  // --- LEAKS & NOTÍCIAS ---
+  const loadLeaks = async () => {
+    const status = document.getElementById("cdx-leaks-status");
+    const draftRaw = localStorage.getItem(LEAKS_DRAFT_KEY);
+    if (draftRaw) {
+      try {
+        const parsed = JSON.parse(draftRaw);
+        if (Array.isArray(parsed)) {
+          leaksData = parsed;
+          usingDraft = true;
+          if (status) status.textContent = "Mostrando seu rascunho local (use Copiar/Baixar leaks.json para publicar no GitHub).";
+          renderLeaks();
+          return;
+        }
+      } catch {}
+  
