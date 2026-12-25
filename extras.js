@@ -8,7 +8,7 @@
   const SECRETS_KEY = "cd_secrets_v1";
   const LEAKS_DRAFT_KEY = "cd_leaks_draft_v1";
   const CHAT_NAME_KEY = "cd_chat_nick_v1";
-  const TOTAL_SECRETS = 4;
+  const TOTAL_SECRETS = 5;
 
   let leaksData = [];
   let usingDraft = false;
@@ -209,6 +209,258 @@ const initSecrets = () => {
     }
   };
 
+  // --- EASTER EGG AFK: VÍDEO ESPÉCIME 9 (60s parado) ---
+  const AFK_MS = 60000;
+  const AFK_VIDEO_SRC = "./specimen9.mp4";
+  const AFK_FALLBACK_MAX_MS = 95000;
+
+  let afkTimer = null;
+  let afkActive = false;
+  let afkFinishing = false;
+  let afkOverlay = null;
+  let afkVideoEl = null;
+  let afkSafetyTimer = null;
+  let afkPreloadEl = null;
+  let afkUnlocked = false;
+  let afkPausedBgMusic = false;
+  let lastMousePos = { x: null, y: null };
+
+  const AFK_BLOCKED_EVENTS = [
+    "keydown", "keyup", "keypress",
+    "click", "dblclick", "mousedown",
+    "contextmenu", "wheel", "touchmove"
+  ];
+
+  const isAfkAudioAllowed = () => {
+    const btn = document.getElementById("btn-sfx");
+    if (!btn) return true;
+    return !btn.textContent.toUpperCase().includes("OFF");
+  };
+
+  const pauseBgMusicForAfk = () => {
+    const music = document.getElementById("bg-music");
+    if (music && !music.paused) {
+      afkPausedBgMusic = true;
+      try { music.pause(); } catch {}
+    } else {
+      afkPausedBgMusic = false;
+    }
+  };
+
+  const resumeBgMusicAfterAfk = () => {
+    if (!afkPausedBgMusic) return;
+    afkPausedBgMusic = false;
+    const music = document.getElementById("bg-music");
+    if (music) music.play().catch(() => {});
+  };
+
+  const ensureAfkVideo = () => {
+    if (afkPreloadEl) return afkPreloadEl;
+    const v = document.createElement("video");
+    v.src = AFK_VIDEO_SRC;
+    v.preload = "auto";
+    v.playsInline = true;
+    v.controls = false;
+    v.className = "cdx-afk-video";
+    v.setAttribute("playsinline", "");
+    v.setAttribute("disablepictureinpicture", "");
+    v.setAttribute("controlslist", "nodownload noplaybackrate nofullscreen noremoteplayback");
+    afkPreloadEl = v;
+    return v;
+  };
+
+  const unlockAfkVideoOnGesture = () => {
+    if (afkUnlocked) return;
+    afkUnlocked = true;
+    const v = ensureAfkVideo();
+    const prevMuted = v.muted;
+    v.muted = true;
+    const p = v.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        if (!afkActive) {
+          v.pause();
+          v.currentTime = 0;
+          v.muted = prevMuted;
+        }
+      }).catch(() => {
+        if (!afkActive) v.muted = prevMuted;
+      });
+    } else if (!afkActive) {
+      v.muted = prevMuted;
+    }
+  };
+
+  const blockAfkInteraction = (e) => {
+    if (!afkActive) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const setAfkLocks = (on) => {
+    AFK_BLOCKED_EVENTS.forEach((ev) => {
+      if (on) {
+        window.addEventListener(ev, blockAfkInteraction, { capture: true, passive: false });
+      } else {
+        window.removeEventListener(ev, blockAfkInteraction, true);
+      }
+    });
+  };
+
+  const finishAfkVideo = (failed = false) => {
+    if (afkFinishing) return;
+    afkFinishing = true;
+    afkActive = false;
+    clearTimeout(afkSafetyTimer);
+    afkSafetyTimer = null;
+
+    setAfkLocks(false);
+
+    if (afkVideoEl) {
+      afkVideoEl.onended = null;
+      afkVideoEl.onerror = null;
+      afkVideoEl.onpause = null;
+      afkVideoEl.onloadedmetadata = null;
+      try { afkVideoEl.pause(); } catch {}
+      try { afkVideoEl.currentTime = 0; } catch {}
+      if (afkVideoEl.parentNode) afkVideoEl.parentNode.removeChild(afkVideoEl);
+      afkVideoEl = null;
+    }
+
+    if (afkOverlay) {
+      afkOverlay.remove();
+      afkOverlay = null;
+    }
+
+    document.documentElement.classList.remove("cdx-afk-locked");
+    document.body.classList.remove("cdx-afk-locked");
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+      try { document.webkitExitFullscreen(); } catch {}
+    }
+
+    resumeBgMusicAfterAfk();
+
+    if (!failed) {
+      unlockSecret("afk9", "Espécime 9 — Não fique parado...");
+    }
+
+    afkFinishing = false;
+    resetAfkTimer();
+  };
+
+  const triggerAfkVideo = () => {
+    if (afkActive || document.hidden) return;
+    clearTimeout(afkTimer);
+    afkActive = true;
+    afkFinishing = false;
+
+    pauseBgMusicForAfk();
+
+    afkOverlay = document.createElement("div");
+    afkOverlay.className = "cdx-afk-video-overlay";
+    afkOverlay.setAttribute("aria-hidden", "true");
+
+    const v = ensureAfkVideo();
+    afkVideoEl = v;
+    if (v.error) v.load();
+    v.currentTime = 0;
+    v.loop = false;
+    v.controls = false;
+    v.muted = !isAfkAudioAllowed();
+
+    const scheduleSafety = () => {
+      clearTimeout(afkSafetyTimer);
+      const ms = Number.isFinite(v.duration) && v.duration > 0
+        ? Math.ceil((v.duration + 5) * 1000)
+        : AFK_FALLBACK_MAX_MS;
+      afkSafetyTimer = setTimeout(() => finishAfkVideo(true), ms);
+    };
+
+    v.onloadedmetadata = scheduleSafety;
+    v.onended = () => finishAfkVideo(false);
+    v.onerror = () => {
+      console.warn("[Checker's Delight] Não foi possível carregar", AFK_VIDEO_SRC);
+      finishAfkVideo(true);
+    };
+    v.onpause = () => {
+      if (afkActive && !afkFinishing && !v.ended) {
+        v.play().catch(() => {});
+      }
+    };
+
+    afkOverlay.appendChild(v);
+    document.body.appendChild(afkOverlay);
+
+    document.documentElement.classList.add("cdx-afk-locked");
+    document.body.classList.add("cdx-afk-locked");
+    setAfkLocks(true);
+
+    // Tenta fullscreen nativo (se o navegador bloquear, o overlay 100vw x 100vh continua travando a tela)
+    try {
+      const req = afkOverlay.requestFullscreen || afkOverlay.webkitRequestFullscreen;
+      if (req) {
+        const res = req.call(afkOverlay);
+        if (res && typeof res.catch === "function") res.catch(() => {});
+      }
+    } catch {}
+
+    scheduleSafety();
+
+    const playPromise = v.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        if (!afkActive || afkFinishing) return;
+        v.muted = true;
+        v.play().catch(() => finishAfkVideo(true));
+      });
+    }
+  };
+
+  const resetAfkTimer = () => {
+    clearTimeout(afkTimer);
+    if (afkActive || document.hidden) return;
+    afkTimer = setTimeout(triggerAfkVideo, AFK_MS);
+  };
+
+  const initAfkHorror = () => {
+    const onActivity = (e) => {
+      if (afkActive) return;
+
+      if (e.type === "mousemove") {
+        if (lastMousePos.x !== null) {
+          const moved = Math.abs(e.clientX - lastMousePos.x) + Math.abs(e.clientY - lastMousePos.y);
+          if (moved < 6) return;
+        }
+        lastMousePos = { x: e.clientX, y: e.clientY };
+      }
+
+      if (e.type === "pointerdown" || e.type === "touchstart" || e.type === "keydown") {
+        unlockAfkVideoOnGesture();
+      }
+
+      resetAfkTimer();
+    };
+
+    ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "pointerdown"].forEach((ev) => {
+      window.addEventListener(ev, onActivity, { passive: true });
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearTimeout(afkTimer);
+      } else if (!afkActive) {
+        resetAfkTimer();
+      }
+    });
+
+    // Atalho pro Console (F12): cdTestAfk()
+    window.cdTestAfk = () => triggerAfkVideo();
+
+    resetAfkTimer();
+  };
   // --- MODAL: COPIAR RESUMO PRO X ---
   const buildShareText = () => {
     const readText = (id) => {
