@@ -578,7 +578,8 @@
   // --- LEAKS & NOTÍCIAS ---
   const loadLeaks = async () => {
     const status = document.getElementById("cdx-leaks-status");
-    const draftRaw = localStorage.getItem(LEAKS_DRAFT_KEY);
+    localStorage.removeItem(LEAKS_DRAFT_KEY);
+const draftRaw = null;
     if (draftRaw) {
       try {
         const parsed = JSON.parse(draftRaw);
