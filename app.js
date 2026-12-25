@@ -1973,9 +1973,7 @@ on("btn-add-crew", "click", () => {
   playSfx("claim");
   showToast(`+${tier.vbucks.toLocaleString("pt-BR")} V-Bucks (${tier.label}) adicionados!`, "success");
 });
-
-  renderAll();
-});
+  
 on("btn-save-wallet", "click", () => {
   state.wallet.vbucks = Math.max(0, Number(byId("edit-vbucks")?.value) || 0);
   state.wallet.passPendingVbucks = Math.max(0, Number(byId("edit-pass-vbucks")?.value) || 0);
