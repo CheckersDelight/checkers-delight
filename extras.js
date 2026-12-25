@@ -4,7 +4,7 @@
   // 1) CONFIGURAÇÃO DO CHAT AO VIVO (Firebase Realtime Database - plano Spark grátis)
   // Exemplo: "https://seu-projeto-default-rtdb.firebaseio.com" (sem barra no final)
   const FIREBASE_DB_URL = "";
-  const SITE_URL = "https://checkers-delight.chd-fn.workers.dev/";
+  const SITE_URL = window.location.origin + "/";
   const SECRETS_KEY = "cd_secrets_v1";
   const LEAKS_DRAFT_KEY = "cd_leaks_draft_v1";
   const CHAT_NAME_KEY = "cd_chat_nick_v1";
@@ -84,7 +84,7 @@
     try { localStorage.setItem(SECRETS_KEY, JSON.stringify([...found])); } catch {}
     const badge = document.getElementById("cdx-secret-badge");
     if (badge) badge.textContent = `Segredos: ${found.size}/${TOTAL_SECRETS}`;
-    sfx("success");
+    sfx("claim");
     notify(isNew ? `Segredo novo (${found.size}/${TOTAL_SECRETS}): ${label}` : `Segredo reativado: ${label}`, "success");
   };
 
