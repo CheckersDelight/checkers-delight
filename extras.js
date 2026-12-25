@@ -1,4 +1,4 @@
-(() => {
+(() => {)
   "use strict";
 
   // 1) CONFIGURAÇÃO DO CHAT AO VIVO (Firebase Realtime Database - plano Spark grátis)
@@ -596,3 +596,4 @@
     wrap.querySelector("#cdx-demo-add").addEventListener("click", () => {
       sfx("click");
       wallet += 5
+})();)
