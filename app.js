@@ -1914,34 +1914,66 @@ on("history-list", "click", (e) => {
 // =========================================================
 // Carteira & Lista
 // =========================================================
-on("btn-add-crew", "click", () => {
-  state.wallet.vbucks += 1000;
-  saveState();
-  playSfx("claim");
-  showToast("+1.000 do Clube adicionados.", "ok");
-  renderAll();
-  renderDailyShop();
-});
-on("btn-claim-pass-vbucks", "click", () => {
-  const claim = Math.min(100, state.wallet.passPendingVbucks);
-  if (claim === 0) {
-    playSfx("error");
-    showToast("Sem V-Bucks pendentes no Passe.", "warn");
-    return;
+const CREW_TIER_KEY = "cd_crew_tier_v1";
+const CREW_TIERS = {
+  core:   { label: "Núcleo", range: "1–2m",  vbucks: 1000 },
+  bronze: { label: "Bronze", range: "3–5m",  vbucks: 1200 },
+  silver: { label: "Prata",  range: "6–11m", vbucks: 1400 },
+  gold:   { label: "Ouro",   range: "12+m",  vbucks: 1600 }
+};
+
+function getCrewTier() {
+  try {
+    const saved = localStorage.getItem(CREW_TIER_KEY);
+    return CREW_TIERS[saved] ? saved : "core";
+  } catch {
+    return "core";
   }
-  state.wallet.passPendingVbucks -= claim;
-  state.wallet.vbucks += claim;
+}
+
+function setupCrewTier() {
+  const btn = document.getElementById("btn-add-crew");
+  if (!btn || document.getElementById("crew-tier-select")) return;
+
+  const sel = document.createElement("select");
+  sel.id = "crew-tier-select";
+  sel.setAttribute("aria-label", "Categoria do Clube Fortnite");
+  sel.style.cssText =
+    "background:#14141c;color:#fde047;border:1px solid rgba(250,204,21,0.45);" +
+    "border-radius:8px;padding:6px 8px;font-size:0.82rem;font-weight:600;" +
+    "max-width:100%;box-sizing:border-box;cursor:pointer;";
+
+  sel.innerHTML = Object.entries(CREW_TIERS)
+    .map(([k, t]) => `<option value="${k}">Clube: ${t.label} (${t.range} · ${t.vbucks.toLocaleString("pt-BR")})</option>`)
+    .join("");
+
+  const syncBtn = () => {
+    const t = CREW_TIERS[sel.value] || CREW_TIERS.core;
+    btn.textContent = `+${t.vbucks.toLocaleString("pt-BR")} Clube`;
+    btn.title = `Categoria ${t.label} (${t.range})`;
+  };
+
+  sel.value = getCrewTier();
+  sel.addEventListener("change", () => {
+    try { localStorage.setItem(CREW_TIER_KEY, sel.value); } catch {}
+    syncBtn();
+  });
+
+  btn.insertAdjacentElement("beforebegin", sel);
+  syncBtn();
+}
+
+setupCrewTier();
+
+on("btn-add-crew", "click", () => {
+  const tier = CREW_TIERS[getCrewTier()];
+  state.wallet.vbucks = (Number(state.wallet.vbucks) || 0) + tier.vbucks;
   saveState();
-  playSfx("claim");
-  showToast(`Resgatados +${claim} do Passe.`, "ok");
   renderAll();
-  renderDailyShop();
-});
-on("btn-level-up", "click", () => {
-  state.wallet.passLevel = Number(state.wallet.passLevel || 1) + 1;
-  saveState();
   playSfx("claim");
-  showToast(`Nível ${state.wallet.passLevel}`, "ok");
+  showToast(`+${tier.vbucks.toLocaleString("pt-BR")} V-Bucks (${tier.label}) adicionados!`, "success");
+});
+
   renderAll();
 });
 on("btn-save-wallet", "click", () => {
