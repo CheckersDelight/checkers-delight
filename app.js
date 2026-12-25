@@ -8,7 +8,7 @@ const MEDIA_DB_NAME = "solver_tracker_media_v1";
 const MEDIA_STORE = "assets";
 const DEFAULT_MUSIC_SRC = "./tema.mp3";
 const DEFAULT_MUSIC_NAME = "tonytonychopper999 — GIVE ME A SIGN (NCS)"; // tema.mp3
-const SHOP_CACHE_KEY = "cd_shop_cache_v1";
+const SHOP_CACHE_KEY = "cd_shop_cache_v2";
 const SHOP_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const byId = (id) => document.getElementById(id);
@@ -1211,13 +1211,13 @@ function normalizeRawShopFallback(raw) {
   const entries = Array.isArray(data.entries) ? data.entries : [];
   const itemsByKey = new Map();
 
-  const mapCat = (t) => {
+const mapCat = (t) => {
     const low = String(t || "").toLowerCase();
-    if (low.includes("outfit")) return "outfit";
-    if (low.includes("emote")) return "emote";
-    if (low.includes("pickaxe")) return "pickaxe";
-    if (low.includes("track")) return "track";
-    if (low.includes("bundle")) return "bundle";
+    if (low.includes("outfit") || low.includes("traje")) return "outfit";
+    if (low.includes("emote") || low.includes("gesto")) return "emote";
+    if (low.includes("pickaxe") || low.includes("picareta")) return "pickaxe";
+    if (low.includes("track") || low.includes("música") || low.includes("musica")) return "track";
+    if (low.includes("bundle") || low.includes("pacote") || low.includes("pacotão") || low.includes("conjunto")) return "bundle";
     return "other";
   };
 
@@ -1328,7 +1328,7 @@ async function loadDailyShop(force = false) {
     }
 
     if (!payload) {
-      const direct = await fetch("https://fortnite-api.com/v2/shop");
+      const direct = await fetch("https://fortnite-api.com/v2/shop?language=pt-BR");
       if (!direct.ok) throw new Error(`HTTP ${direct.status}`);
       payload = normalizeRawShopFallback(await direct.json());
     }
