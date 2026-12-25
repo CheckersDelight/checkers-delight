@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <link rel="icon" type="image/png" href="./icon.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0809" />
+  <title>Checker's Delight</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Pixelify+Sans:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+  rel="stylesheet"
+/>
+</head>
+<body>
+  <div id="bg-image-layer" class="bg-image-layer" aria-hidden="true"></div>
+  <canvas id="bg-canvas" class="bg-canvas" aria-hidden="true"></canvas>
+  <div class="scanlines-layer" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img
+        src="./icon.png"
+        alt=""
+        class="brand-icon"
+        width="38"
+        height="38"
+        onerror="this.style.display='none'"
+      />
+      <h1 class="brand-title glitch-text" data-text="Checker's Delight">Checker's Delight</h1>
+    </div>
+
+    <div class="topbar-right">
+      <div id="shop-pill" class="shop-pill">
+        <span id="shop-countdown-sub">Loja vira em</span>
+        <strong id="shop-countdown">--:--:--</strong>
+      </div>
+      <div class="topbar-btns">
+        <button id="btn-fx" class="btn btn-sm" type="button">Pulso: ON</button>
+        <button id="btn-sfx" class="btn btn-sm" type="button">SFX: ON</button>
+        <button id="btn-theme" class="btn btn-sm btn-primary" type="button">Ajustes</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Player de música -->
+    <section class="music-dock" aria-label="Música">
+      <audio id="bg-music" loop preload="metadata"></audio>
+
+      <button id="music-cover-btn" class="music-cover" type="button" title="Trocar capa">
+        <img id="music-cover-img" alt="Capa" hidden />
+        <span id="music-cover-fallback" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M9 18V6l10-2v12" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="16" cy="16" r="3" />
+          </svg>
+        </span>
+      </button>
+      <input id="input-music-cover" type="file" accept="image/*" hidden />
+
+      <button id="btn-music" class="btn btn-primary btn-play" type="button" aria-label="Tocar ou pausar">▶</button>
+
+      <div class="music-meta">
+        <div class="music-top-row">
+          <span id="music-track-name" class="music-title">Tema padrão</span>
+          <span id="music-status" class="music-status">Toque p/ ouvir</span>
+        </div>
+        <div class="music-seek-row">
+          <span id="music-time-cur" class="mono">0:00</span>
+          <input id="music-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Progresso da música" />
+          <span id="music-time-dur" class="mono">0:00</span>
+        </div>
+      </div>
+
+      <div class="music-controls">
+        <button id="btn-mute" class="btn btn-sm" type="button">VOL</button>
+        <input id="music-volume" type="range" min="0" max="1" step="0.02" value="0.3" aria-label="Volume da música" />
+        <button id="btn-music-upload" class="btn btn-sm" type="button">Trocar</button>
+        <button id="btn-reset-music" class="btn btn-sm btn-danger" type="button" hidden>Padrão</button>
+        <input id="input-music-file" type="file" accept="audio/*" hidden />
+      </div>
+    </section>
+
+    <!-- Painel de ajustes -->
+    <section id="theme-panel" class="card theme-panel" hidden>
+      <div class="card-head">
+        <h2>Ajustes</h2>
+        <button id="btn-close-theme" class="btn btn-sm" type="button">Fechar</button>
+      </div>
+
+      <div class="settings-grid">
+        <div class="settings-group">
+          <h3>Fundo</h3>
+          <div class="btn-row">
+            <label class="btn btn-sm btn-primary file-btn">
+              Imagem / GIF
+              <input id="input-bg-file" type="file" accept="image/*" hidden />
+            </label>
+            <button id="btn-reset-bg" class="btn btn-sm" type="button">Limpar fundo</button>
+            <button id="btn-reset-music-cover" class="btn btn-sm" type="button">Limpar capa</button>
+          </div>
+          <label class="slider-row">
+            <span>Escurecer</span>
+            <input id="range-bg-dim" type="range" min="0.15" max="0.92" step="0.02" value="0.58" />
+          </label>
+          <label class="slider-row">
+            <span>Desfoque</span>
+            <input id="range-bg-blur" type="range" min="0" max="14" step="0.5" value="2" />
+          </label>
+        </div>
+
+        <div class="settings-group">
+<div class="settings-group">
+          <h3>Tela e sinal</h3>
+          <label class="check-row"><input id="chk-fx" type="checkbox" checked /> Pulso reativo</label>
+          <label class="check-row"><input id="chk-spectrum" type="checkbox" checked /> Barras no rodapé</label>
+          <label class="check-row"><input id="chk-stars" type="checkbox" checked /> Estrelas e cruzes</label>
+          <label class="check-row"><input id="chk-drop-glitch" type="checkbox" checked /> Glitch no drop</label>
+          <label class="check-row"><input id="chk-particles" type="checkbox" checked /> Lascas amarelas</label>
+          <label class="slider-row">
+            <span>Intensidade: <strong id="fx-power-label" class="mono">70%</strong></span>
+            <input id="range-fx-power" type="range" min="0.2" max="1.4" step="0.05" value="0.7" />
+          </label>
+          <label class="check-row"><input id="chk-glitch" type="checkbox" checked /> Glitch no título</label>
+          <label class="check-row"><input id="chk-scanlines" type="checkbox" /> Linhas CRT</label>
+        </div>
+
+        <div class="settings-group">
+          <h3>Backup</h3>
+          <div class="btn-row">
+            <button id="btn-export" class="btn btn-sm" type="button">Exportar JSON</button>
+            <label class="btn btn-sm file-btn">
+              Importar JSON
+              <input id="input-import" type="file" accept="application/json" hidden />
+            </label>
+          </div>
+          <p class="tiny-hint">Seus itens, fundos e áudios ficam salvos só neste aparelho.</p>
+        </div>
+      </div>
+
+      <div class="sfx-panel">
+        <div class="sfx-controls">
+          <label class="slider-row">
+            <span>Volume SFX: <strong id="sfx-vol-label" class="mono">65%</strong></span>
+            <input id="range-sfx-vol" type="range" min="0" max="1" step="0.05" value="0.65" />
+          </label>
+          <label class="check-row">
+            <input id="chk-sfx-hover" type="checkbox" checked /> Som ao passar o mouse
+          </label>
+        </div>
+
+        <div id="sfx-test-grid" class="sfx-test-grid">
+          <button class="btn btn-sm" data-test-sfx="hover" type="button">Hover</button>
+          <button class="btn btn-sm" data-test-sfx="click" type="button">Click</button>
+          <button class="btn btn-sm" data-test-sfx="add" type="button">Salvar</button>
+          <button class="btn btn-sm" data-test-sfx="claim" type="button">Resgate</button>
+          <button class="btn btn-sm btn-primary" data-test-sfx="buy" type="button">Compra</button>
+          <button class="btn btn-sm" data-test-sfx="undo" type="button">Desfazer</button>
+          <button class="btn btn-sm btn-danger" data-test-sfx="delete" type="button">Excluir</button>
+          <button class="btn btn-sm btn-danger" data-test-sfx="error" type="button">Erro</button>
+          <button class="btn btn-sm btn-primary" data-test-sfx="alert" type="button">Alerta</button>
+        </div>
+
+        <details class="custom-sfx-box">
+          <summary>Trocar sons (MP3 / WAV / OGG)</summary>
+          <p class="tiny-hint">Use clipes curtos em Hover e Click.</p>
+          <div id="sfx-custom-list" class="sfx-custom-list"></div>
+          <button id="btn-clear-custom-sfx" class="btn btn-sm btn-danger" type="button">Voltar todos pro padrão</button>
+        </details>
+      </div>
+    </section>
+
+    <!-- Carteira + Prioridade 1 -->
+    <div class="top-cards">
+      <section class="card">
+        <div class="card-head">
+          <h2>Carteira</h2>
+          <div class="head-badges">
+            <span id="crew-date-label" class="badge" hidden></span>
+            <span id="crew-badge" class="badge">Clube: inativo</span>
+          </div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-lbl">Na mão</span>
+            <strong id="val-vbucks" class="big-num">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-lbl">No Passe</span>
+            <strong id="val-pass-vbucks" class="big-num yellow">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-lbl">Nível</span>
+            <strong id="val-pass-level" class="big-num">1</strong>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-add-crew" class="btn btn-primary btn-sm" type="button">+1.000 Clube</button>
+          <button id="btn-claim-pass-vbucks" class="btn btn-sm" type="button">+100 Passe</button>
+          <button id="btn-level-up" class="btn btn-sm" type="button">+1 nível</button>
+        </div>
+
+        <details class="inline-details">
+          <summary>Editar valores</summary>
+          <div class="edit-grid">
+            <label>Na mão <input id="edit-vbucks" type="number" min="0" step="50" /></label>
+            <label>No Passe <input id="edit-pass-vbucks" type="number" min="0" step="50" /></label>
+            <label>Nível <input id="edit-pass-level" type="number" min="1" step="1" /></label>
+            <label>Renova em <input id="edit-crew-date" type="date" /></label>
+          </div>
+          <div class="btn-row space-between">
+            <label class="check-row"><input id="edit-crew" type="checkbox" /> Clube ativo</label>
+            <button id="btn-save-wallet" class="btn btn-primary btn-sm" type="button">Salvar</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Prioridade 1</h2>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-lbl">Disponível</span>
+            <strong id="val-total-avail" class="big-num">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-lbl">Custo P1</span>
+            <strong id="val-p1-cost" class="big-num">0</strong>
+          </div>
+          <div class="stat-box">
+            <span id="lbl-balance-status" class="stat-lbl">Saldo</span>
+            <strong id="val-p1-diff" class="big-num ok">0</strong>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="p1-progress" class="progress-bar" style="width: 100%"></div>
+        </div>
+
+        <p id="budget-note" class="budget-note">Nenhum item marcado como P1.</p>
+
+        <div class="budget-foot">
+          <span>Gasto: <strong id="val-total-spent" class="mono">0</strong> V-Bucks</span>
+          <span>Comprados: <strong id="val-total-bought" class="mono">0</strong></span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Loja de hoje -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Loja de hoje</h2>
+          <p id="shop-meta-status" class="sub-line">Carregando...</p>
+        </div>
+        <button id="btn-refresh-shop" class="btn btn-primary btn-sm" type="button">Atualizar</button>
+      </div>
+
+      <div id="shop-matches-box" class="shop-matches-box"></div>
+
+      <div class="shop-toolbar">
+        <input id="shop-search" type="search" placeholder="Buscar na loja..." />
+        <div class="chip-row">
+          <button class="chip active" data-shop-filter="all" type="button">Tudo</button>
+          <button class="chip" data-shop-filter="outfit" type="button">Skins</button>
+          <button class="chip" data-shop-filter="emote" type="button">Emotes</button>
+          <button class="chip" data-shop-filter="bundle" type="button">Bundles</button>
+          <button class="chip" data-shop-filter="track" type="button">Músicas</button>
+        </div>
+      </div>
+
+      <div id="shop-grid" class="shop-grid"></div>
+      <div class="center-row">
+        <button id="btn-shop-more" class="btn btn-sm" type="button" hidden>Ver mais</button>
+      </div>
+    </section>
+
+    <!-- Wishlist -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Wishlist <span id="wl-count" class="count-tag">0</span></h2>
+        <div class="chip-row">
+          <button class="chip active" data-filter="all" type="button">Tudo</button>
+          <button class="chip" data-filter="p1" type="button">P1</button>
+          <button class="chip" data-filter="tracked" type="button">Com ID</button>
+          <button class="chip" data-filter="future" type="button">Sem ID</button>
+        </div>
+      </div>
+
+      <ul id="wishlist-list" class="wl-list"></ul>
+    </section>
+
+    <!-- Novo item -->
+    <section class="card">
+      <div class="card-head">
+        <h2 id="form-title">Novo item</h2>
+      </div>
+
+      <form id="item-form" class="item-form">
+        <div class="form-grid">
+          <input id="f-name" type="text" placeholder="Nome do item" required />
+          <select id="f-type">
+            <option value="skin">Skin</option>
+            <option value="emote">Emote</option>
+            <option value="bundle">Bundle</option>
+            <option value="picareta">Picareta</option>
+            <option value="musica">Música</option>
+            <option value="outro">Outro</option>
+          </select>
+          <select id="f-status">
+            <option value="aguardando">Aguardando</option>
+            <option value="nos_arquivos">Nos arquivos</option>
+            <option value="existente">Na loja / arquivo</option>
+            <option value="baixa_chance">Raro / difícil</option>
+          </select>
+          <input id="f-price" type="number" min="0" step="50" placeholder="Preço (V-Bucks)" />
+          <select id="f-priority">
+            <option value="1">Prioridade 1</option>
+            <option value="2" selected>Prioridade 2</option>
+            <option value="3">Prioridade 3</option>
+          </select>
+          <input id="f-itemid" type="text" placeholder="ID oficial (opcional)" />
+          <input id="f-imageurl" type="url" placeholder="Link da capa (opcional)" />
+          <input id="f-notes" type="text" placeholder="Nota curta (opcional)" />
+        </div>
+
+        <div class="form-foot">
+          <div class="btn-row">
+            <label class="btn btn-sm file-btn">
+              Foto do aparelho
+              <input id="f-imagefile" type="file" accept="image/*" hidden />
+            </label>
+            <button id="f-clear-image" class="btn btn-sm btn-danger" type="button" hidden>Tirar foto</button>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-cancel-edit" class="btn btn-sm" type="button" hidden>Cancelar</button>
+            <button id="btn-submit-item" class="btn btn-primary btn-sm" type="submit">Adicionar</button>
+          </div>
+        </div>
+
+        <div id="f-image-preview" class="form-preview" hidden></div>
+      </form>
+    </section>
+
+    <!-- Histórico -->
+    <section class="card">
+      <details class="inline-details history-details">
+        <summary>Histórico de compras</summary>
+        <ul id="history-list" class="history-list"></ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Checker's Delight · feito por
+      <a href="https://x.com/ch_ara_dreemurr" target="_blank" rel="noopener noreferrer">@ch_ara_dreemurr</a>
+    </p>
+    <p class="footer-note">Não oficial, sem vínculo com a Epic Games.</p>
+  </footer>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
+<p class="footer-note">
+  Música: tonytonychopper999 - GIVE ME A SIGN (NCS)
+</p>
