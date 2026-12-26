@@ -1133,3 +1133,23 @@ body.enable-glitch.fx-drop .glitch-text::after {
 
 .wl-item.is-p2 { border-left-color: var(--yellow); }
 .wl-item.is-p3 { border-left-color: var(--purple); }
+
+.shop-group {
+  margin-bottom: 22px;
+}
+
+.shop-group-title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fde047;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-group-count {
+  font-size: 0.85rem;
+  color: #a1a1aa;
+  font-weight: 500;
+}
