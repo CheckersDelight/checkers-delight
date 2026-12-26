@@ -8,7 +8,7 @@ const MEDIA_DB_NAME = "solver_tracker_media_v1";
 const MEDIA_STORE = "assets";
 const DEFAULT_MUSIC_SRC = "./tema.mp3";
 const DEFAULT_MUSIC_NAME = "tonytonychopper999 — GIVE ME A SIGN (NCS)"; // tema.mp3
-const SHOP_CACHE_KEY = "cd_shop_cache_v2";
+const SHOP_CACHE_KEY = "cd_shop_cache_v3";
 const SHOP_CACHE_TTL_MS = 5 * 60 * 1000;
 
 const byId = (id) => document.getElementById(id);
@@ -1176,6 +1176,11 @@ function updateShopCountdown() {
 // =========================================================
 // Loja Diária + Cache local de 5 min
 // =========================================================
+function parseDateTs(val) {
+  const ts = Date.parse(String(val || ""));
+  return Number.isFinite(ts) ? ts : 0;
+}
+
 function readShopCache() {
   try {
     const raw = localStorage.getItem(SHOP_CACHE_KEY);
@@ -1211,7 +1216,7 @@ function normalizeRawShopFallback(raw) {
   const entries = Array.isArray(data.entries) ? data.entries : [];
   const itemsByKey = new Map();
 
-const mapCat = (t) => {
+  const mapCat = (t) => {
     const low = String(t || "").toLowerCase();
     if (low.includes("outfit") || low.includes("traje")) return "outfit";
     if (low.includes("emote") || low.includes("gesto")) return "emote";
@@ -1229,30 +1234,63 @@ const mapCat = (t) => {
       itemsByKey.set(k, obj);
       return;
     }
+
+    const bestInDate = parseDateTs(obj.inDate) >= parseDateTs(existing.inDate) ? obj.inDate : existing.inDate;
+    const bestAddedDate = parseDateTs(obj.addedDate) >= parseDateTs(existing.addedDate) ? obj.addedDate : existing.addedDate;
+    const bestBundleInDate =
+      parseDateTs(obj.bundleInDate) >= parseDateTs(existing.bundleInDate) ? obj.bundleInDate : existing.bundleInDate;
+
     if (existing.inBundle && !obj.inBundle) {
-      itemsByKey.set(k, obj);
+      itemsByKey.set(k, {
+        ...obj,
+        inDate: bestInDate,
+        addedDate: bestAddedDate,
+        bundleInDate: bestBundleInDate || obj.bundleInDate,
+      });
     } else if (
       existing.inBundle === obj.inBundle &&
       obj.price > 0 &&
       (existing.price === 0 || obj.price < existing.price)
     ) {
-      itemsByKey.set(k, obj);
+      itemsByKey.set(k, {
+        ...obj,
+        inDate: bestInDate,
+        addedDate: bestAddedDate,
+        bundleInDate: bestBundleInDate || obj.bundleInDate,
+      });
+    } else {
+      existing.inDate = bestInDate;
+      existing.addedDate = bestAddedDate;
+      if (bestBundleInDate) existing.bundleInDate = bestBundleInDate;
     }
   };
 
   for (const entry of entries) {
     const price = Number(entry?.finalPrice ?? entry?.regularPrice ?? 0) || 0;
     const isBundleEntry = Boolean(entry?.bundle?.name);
+    const bundleName = isBundleEntry ? String(entry.bundle.name) : "";
+    const entryInDate = String(entry?.inDate || "");
+
+    const entryAddedTsList = [
+      ...(entry?.brItems || []).map((i) => parseDateTs(i?.added?.date)),
+      ...(entry?.tracks || []).map((t) => parseDateTs(t?.added?.date)),
+    ];
+    const maxEntryAddedTs = entryAddedTsList.length ? Math.max(...entryAddedTsList) : 0;
+    const maxEntryAddedDate = maxEntryAddedTs > 0 ? new Date(maxEntryAddedTs).toISOString() : "";
 
     if (isBundleEntry) {
       push({
         id: String(entry.offerId || ""),
-        name: String(entry.bundle.name),
+        name: bundleName,
         category: "bundle",
         type: "Bundle",
         price,
         image: String(entry.bundle.image || ""),
         inBundle: false,
+        bundleName,
+        bundleInDate: entryInDate,
+        inDate: entryInDate,
+        addedDate: maxEntryAddedDate,
       });
     }
     for (const item of entry?.brItems || []) {
@@ -1265,6 +1303,10 @@ const mapCat = (t) => {
         price,
         image: String(item?.images?.icon || item?.images?.smallIcon || ""),
         inBundle: isBundleEntry,
+        bundleName,
+        bundleInDate: isBundleEntry ? entryInDate : "",
+        inDate: entryInDate,
+        addedDate: String(item?.added?.date || ""),
       });
     }
     for (const track of entry?.tracks || []) {
@@ -1279,6 +1321,10 @@ const mapCat = (t) => {
         price,
         image: String(track.albumArt || ""),
         inBundle: isBundleEntry,
+        bundleName,
+        bundleInDate: isBundleEntry ? entryInDate : "",
+        inDate: entryInDate,
+        addedDate: String(track?.added?.date || ""),
       });
     }
   }
@@ -1412,6 +1458,138 @@ function mapShopCategoryToWishlistType(cat) {
   return "outro";
 }
 
+const SHOP_GROUP_ORDER = [
+  "Bundles / Pacotes",
+  "Trajes",
+  "Acessórios para as Costas",
+  "Picaretas",
+  "Asas-delta",
+  "Gestos",
+  "Envelopamentos",
+  "Músicas / Jam Tracks",
+  "Outros",
+];
+
+function getShopItemGroup(item, filterMode = "all") {
+  const rawType = String(item?.type || "").toLowerCase();
+  const rawName = String(item?.name || "").toLowerCase();
+  const cat = String(item?.category || "").toLowerCase();
+
+  if (
+    filterMode === "all" &&
+    (cat === "bundle" ||
+      item?.inBundle ||
+      rawType.includes("bundle") ||
+      rawType.includes("pacote") ||
+      rawName.includes("pacote") ||
+      rawName.includes("bundle"))
+  ) {
+    return "Bundles / Pacotes";
+  }
+
+  if (cat === "bundle" || rawType.includes("bundle") || rawType.includes("pacote")) {
+    return "Bundles / Pacotes";
+  }
+  if (cat === "outfit" || rawType.includes("traje") || rawType.includes("outfit")) {
+    return "Trajes";
+  }
+  if (rawType.includes("costas") || rawType.includes("back bling") || rawType.includes("backpack")) {
+    return "Acessórios para as Costas";
+  }
+  if (cat === "pickaxe" || rawType.includes("picareta") || rawType.includes("pickaxe")) {
+    return "Picaretas";
+  }
+  if (rawType.includes("asa-delta") || rawType.includes("glider")) {
+    return "Asas-delta";
+  }
+  if (cat === "emote" || rawType.includes("gesto") || rawType.includes("emote")) {
+    return "Gestos";
+  }
+  if (rawType.includes("envelopamento") || rawType.includes("wrap")) {
+    return "Envelopamentos";
+  }
+  if (cat === "track" || rawType.includes("música") || rawType.includes("musica") || rawType.includes("track")) {
+    return "Músicas / Jam Tracks";
+  }
+
+  return "Outros";
+}
+
+function groupAndSortShopItems(items, filterMode = "all") {
+  const groups = new Map();
+  for (const label of SHOP_GROUP_ORDER) groups.set(label, []);
+
+  for (const item of items) {
+    const g = getShopItemGroup(item, filterMode);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(item);
+  }
+
+  const result = [];
+  for (const [label, list] of groups.entries()) {
+    if (!list.length) continue;
+
+    if (label === "Bundles / Pacotes") {
+      const bundleMeta = new Map();
+      for (const item of list) {
+        const bName = String(item?.bundleName || "");
+        if (!bName) continue;
+        const cur = bundleMeta.get(bName) || { inTs: 0, addTs: 0 };
+        const inTs = parseDateTs(item?.bundleInDate || item?.inDate);
+        const addTs = parseDateTs(item?.addedDate);
+        bundleMeta.set(bName, {
+          inTs: Math.max(cur.inTs, inTs),
+          addTs: Math.max(cur.addTs, addTs),
+        });
+      }
+
+      list.sort((a, b) => {
+        const aB = String(a?.bundleName || "");
+        const bB = String(b?.bundleName || "");
+        const aMeta = aB ? bundleMeta.get(aB) : null;
+        const bMeta = bB ? bundleMeta.get(bB) : null;
+
+        const aInTs = aMeta ? aMeta.inTs : parseDateTs(a?.inDate);
+        const bInTs = bMeta ? bMeta.inTs : parseDateTs(b?.inDate);
+        if (bInTs !== aInTs) return bInTs - aInTs;
+
+        const aAddTs = aMeta ? aMeta.addTs : parseDateTs(a?.addedDate);
+        const bAddTs = bMeta ? bMeta.addTs : parseDateTs(b?.addedDate);
+        if (bAddTs !== aAddTs) return bAddTs - aAddTs;
+
+        const aHasB = aB ? 0 : 1;
+        const bHasB = bB ? 0 : 1;
+        if (aHasB !== bHasB) return aHasB - bHasB;
+
+        const bCmp = aB.localeCompare(bB, "pt-BR");
+        if (bCmp !== 0) return bCmp;
+
+        const aIsMain = a?.category === "bundle" ? 0 : 1;
+        const bIsMain = b?.category === "bundle" ? 0 : 1;
+        if (aIsMain !== bIsMain) return aIsMain - bIsMain;
+
+        const addDiff = parseDateTs(b?.addedDate) - parseDateTs(a?.addedDate);
+        if (addDiff !== 0) return addDiff;
+
+        return String(a?.name || "").localeCompare(String(b?.name || ""), "pt-BR");
+      });
+    } else {
+      list.sort((a, b) => {
+        const inDiff = parseDateTs(b?.inDate) - parseDateTs(a?.inDate);
+        if (inDiff !== 0) return inDiff;
+
+        const addDiff = parseDateTs(b?.addedDate) - parseDateTs(a?.addedDate);
+        if (addDiff !== 0) return addDiff;
+
+        return String(a?.name || "").localeCompare(String(b?.name || ""), "pt-BR");
+      });
+    }
+
+    result.push({ label, items: list });
+  }
+  return result;
+}
+
 function renderDailyShop() {
   const matchesBox = byId("shop-matches-box");
   const gridEl = byId("shop-grid");
@@ -1422,6 +1600,7 @@ function renderDailyShop() {
     matchesBox.className = "shop-matches-box";
     matchesBox.innerHTML = `<span class="empty">Buscando itens da loja...</span>`;
     gridEl.innerHTML = "";
+    gridEl._renderedSlice = [];
     moreBtn.hidden = true;
     return;
   }
@@ -1430,6 +1609,7 @@ function renderDailyShop() {
     matchesBox.className = "shop-matches-box";
     matchesBox.innerHTML = `<span class="empty">Não carregou (${escapeHtml(shopState.error)}). Tente atualizar.</span>`;
     gridEl.innerHTML = "";
+    gridEl._renderedSlice = [];
     moreBtn.hidden = true;
     return;
   }
@@ -1480,41 +1660,71 @@ function renderDailyShop() {
   const q = shopState.query.trim().toLowerCase();
   const filtered = shopState.items.filter((item) => {
     if (shopState.filter !== "all" && item.category !== shopState.filter) return false;
-    if (q && !item.name.toLowerCase().includes(q) && !item.type.toLowerCase().includes(q)) return false;
+    if (
+      q &&
+      !String(item.name || "").toLowerCase().includes(q) &&
+      !String(item.type || "").toLowerCase().includes(q)
+    ) {
+      return false;
+    }
     return true;
   });
 
   if (filtered.length === 0) {
     gridEl.innerHTML = `<div class="empty">Nenhum item com esse filtro.</div>`;
+    gridEl._renderedSlice = [];
     moreBtn.hidden = true;
     return;
   }
 
-  const slice = filtered.slice(0, shopState.visibleLimit);
-  gridEl.innerHTML = slice.map((item, idx) => {
-    const inWl = isShopItemInWishlist(item);
-    const safeImg = safeImageUrl(item.image);
-    const wlType = mapShopCategoryToWishlistType(item.category);
-    const fallbackIcon = TYPE_ICONS[wlType] || TYPE_ICONS.outro;
+  const grouped = groupAndSortShopItems(filtered, shopState.filter);
+  const renderedSlice = [];
+  let remaining = shopState.visibleLimit;
+
+  const sectionsHtml = grouped.map(({ label, items }) => {
+    if (remaining <= 0) return "";
+    const chunk = items.slice(0, remaining);
+    remaining -= chunk.length;
+
+    const cardsHtml = chunk.map((item) => {
+      const idx = renderedSlice.push(item) - 1;
+      const inWl = isShopItemInWishlist(item);
+      const safeImg = safeImageUrl(item.image);
+      const wlType = mapShopCategoryToWishlistType(item.category);
+      const fallbackIcon = TYPE_ICONS[wlType] || TYPE_ICONS.outro;
+      return `
+        <article class="shop-tile ${inWl ? "is-wishlisted" : ""}">
+          <div class="shop-tile-media">
+            ${safeImg ? `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(item.name)}" loading="lazy" />` : fallbackIcon}
+            <span class="shop-tile-price">${fmt(item.price)} VB</span>
+          </div>
+          <div class="shop-tile-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+          <div class="shop-tile-sub">${escapeHtml(item.type)}</div>
+          <button class="btn ${inWl ? "btn-secondary" : "btn-primary"} btn-sm full-btn" data-shop-action="add-wl" data-shop-idx="${idx}" type="button" ${inWl ? "disabled" : ""}>
+            ${inWl ? "Na lista" : "+ Lista"}
+          </button>
+        </article>
+      `;
+    }).join("");
+
     return `
-      <article class="shop-tile ${inWl ? "is-wishlisted" : ""}">
-        <div class="shop-tile-media">
-          ${safeImg ? `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(item.name)}" loading="lazy" />` : fallbackIcon}
-          <span class="shop-tile-price">${fmt(item.price)} VB</span>
+      <section class="shop-group" style="grid-column: 1 / -1; margin-bottom: 18px;">
+        <h3 class="shop-group-title" style="margin:0 0 10px;font-size:0.95rem;font-weight:700;color:#fde047;">
+          ${escapeHtml(label)} <span style="font-size:0.82rem;color:#a1a1aa;font-weight:500;">(${items.length})</span>
+        </h3>
+        <div class="shop-grid">
+          ${cardsHtml}
         </div>
-        <div class="shop-tile-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
-        <div class="shop-tile-sub">${escapeHtml(item.type)}</div>
-        <button class="btn ${inWl ? "btn-secondary" : "btn-primary"} btn-sm full-btn" data-shop-action="add-wl" data-shop-idx="${idx}" type="button" ${inWl ? "disabled" : ""}>
-          ${inWl ? "Na lista" : "+ Lista"}
-        </button>
-      </article>
+      </section>
     `;
   }).join("");
 
-  gridEl._renderedSlice = slice;
-  if (filtered.length > shopState.visibleLimit) {
+  gridEl.innerHTML = sectionsHtml;
+  gridEl._renderedSlice = renderedSlice;
+
+  if (filtered.length > renderedSlice.length) {
     moreBtn.hidden = false;
-    moreBtn.textContent = `Ver mais (${filtered.length - shopState.visibleLimit})`;
+    moreBtn.textContent = `Ver mais (${filtered.length - renderedSlice.length})`;
   } else {
     moreBtn.hidden = true;
   }
@@ -1919,7 +2129,7 @@ const CREW_TIERS = {
   core:   { label: "Núcleo", range: "1–2m",  vbucks: 1000 },
   bronze: { label: "Bronze", range: "3–5m",  vbucks: 1200 },
   silver: { label: "Prata",  range: "6–11m", vbucks: 1400 },
-  gold:   { label: "Ouro",   range: "12+m",  vbucks: 1600 }
+  gold:   { label: "Ouro",   range: "12+m",  vbucks: 1600 },
 };
 
 function getCrewTier() {
@@ -1970,10 +2180,11 @@ on("btn-add-crew", "click", () => {
   state.wallet.vbucks = (Number(state.wallet.vbucks) || 0) + tier.vbucks;
   saveState();
   renderAll();
+  renderDailyShop();
   playSfx("claim");
-  showToast(`+${tier.vbucks.toLocaleString("pt-BR")} V-Bucks (${tier.label}) adicionados!`, "success");
+  showToast(`+${tier.vbucks.toLocaleString("pt-BR")} V-Bucks (${tier.label}) adicionados!`, "ok");
 });
-  
+
 on("btn-save-wallet", "click", () => {
   state.wallet.vbucks = Math.max(0, Number(byId("edit-vbucks")?.value) || 0);
   state.wallet.passPendingVbucks = Math.max(0, Number(byId("edit-pass-vbucks")?.value) || 0);
