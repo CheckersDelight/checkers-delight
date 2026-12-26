@@ -250,9 +250,11 @@
     const v = document.createElement("video");
     v.src = AFK_VIDEO_SRC;
     v.preload = "auto";
+    v.muted = true; // sempre mudo fora do jumpscare real
     v.playsInline = true;
     v.controls = false;
     v.className = "cdx-afk-video";
+    v.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
     v.setAttribute("playsinline", "");
     v.setAttribute("disablepictureinpicture", "");
     v.setAttribute("controlslist", "nodownload noplaybackrate nofullscreen noremoteplayback");
@@ -264,7 +266,6 @@
     if (afkUnlocked) return;
     afkUnlocked = true;
     const v = ensureAfkVideo();
-    const prevMuted = v.muted;
     v.muted = true;
     const p = v.play();
     if (p && typeof p.then === "function") {
@@ -272,30 +273,16 @@
         if (!afkActive) {
           v.pause();
           v.currentTime = 0;
-          v.muted = prevMuted;
+          v.muted = true;
         }
       }).catch(() => {
-        if (!afkActive) v.muted = prevMuted;
+        v.muted = true;
       });
     } else if (!afkActive) {
-      v.muted = prevMuted;
+      v.pause();
+      v.currentTime = 0;
+      v.muted = true;
     }
-  };
-
-  const blockAfkInteraction = (e) => {
-    if (!afkActive) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
-  const setAfkLocks = (on) => {
-    AFK_BLOCKED_EVENTS.forEach((ev) => {
-      if (on) {
-        window.addEventListener(ev, blockAfkInteraction, { capture: true, passive: false });
-      } else {
-        window.removeEventListener(ev, blockAfkInteraction, true);
-      }
-    });
   };
 
   const finishAfkVideo = (failed = false) => {
@@ -312,6 +299,7 @@
       afkVideoEl.onerror = null;
       afkVideoEl.onpause = null;
       afkVideoEl.onloadedmetadata = null;
+      afkVideoEl.muted = true;
       try { afkVideoEl.pause(); } catch {}
       try { afkVideoEl.currentTime = 0; } catch {}
       if (afkVideoEl.parentNode) afkVideoEl.parentNode.removeChild(afkVideoEl);
@@ -342,8 +330,10 @@
     resetAfkTimer();
   };
 
-  const triggerAfkVideo = () => {
-    if (afkActive || document.hidden) return;
+  const triggerAfkVideo = (force = false) => {
+    if (afkActive || (!force && (document.hidden || !document.hasFocus()))) return;
+    // Se quiser que NÃO repita sozinho pra quem já pegou o segredo, descomente a linha abaixo:
+    // if (!force && getSecrets().has("afk9")) return;
     clearTimeout(afkTimer);
     afkActive = true;
     afkFinishing = false;
@@ -353,6 +343,9 @@
     afkOverlay = document.createElement("div");
     afkOverlay.className = "cdx-afk-video-overlay";
     afkOverlay.setAttribute("aria-hidden", "true");
+    afkOverlay.style.cssText =
+      "position:fixed;inset:0;width:100vw;height:100vh;background:#000;" +
+      "z-index:2147483647;display:flex;align-items:center;justify-content:center;overflow:hidden;";
 
     const v = ensureAfkVideo();
     afkVideoEl = v;
@@ -411,8 +404,8 @@
 
   const resetAfkTimer = () => {
     clearTimeout(afkTimer);
-    if (afkActive || document.hidden) return;
-    afkTimer = setTimeout(triggerAfkVideo, AFK_MS);
+    if (afkActive || document.hidden || !document.hasFocus()) return;
+    afkTimer = setTimeout(() => triggerAfkVideo(false), AFK_MS);
   };
 
   const initAfkHorror = () => {
@@ -439,14 +432,22 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
+      if (document.hidden || !document.hasFocus()) {
         clearTimeout(afkTimer);
       } else if (!afkActive) {
         resetAfkTimer();
       }
     });
 
-    window.cdTestAfk = () => triggerAfkVideo();
+    window.addEventListener("blur", () => {
+      if (!afkActive) clearTimeout(afkTimer);
+    });
+
+    window.addEventListener("focus", () => {
+      if (!afkActive) resetAfkTimer();
+    });
+
+    window.cdTestAfk = () => triggerAfkVideo(true);
     resetAfkTimer();
   };
 
